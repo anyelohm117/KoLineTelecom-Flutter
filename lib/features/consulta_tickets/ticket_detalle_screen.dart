@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../../../core/theme/app_colors.dart';
-import '../../../core/widgets/backdrop.dart';
-import '../../../models/ticket.dart';
-import '../../../providers/ticket_provider.dart';
+import '../../core/theme/app_colors.dart';
+import '../../core/widgets/backdrop.dart';
+import '../../models/ticket.dart';
+import '../../providers/ticket_provider.dart';
 import 'consulta_tickets_controller.dart';
 import 'widgets/estado_ticket_chip.dart';
 
