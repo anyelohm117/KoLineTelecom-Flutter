@@ -20,6 +20,8 @@ class _PerfilScreenState extends State<PerfilScreen> {
   final _nombreController = TextEditingController();
   final _correoController = TextEditingController();
 
+  static final _correoRegExp = RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$');
+
   @override
   void initState() {
     super.initState();
@@ -34,6 +36,20 @@ class _PerfilScreenState extends State<PerfilScreen> {
     _nombreController.dispose();
     _correoController.dispose();
     super.dispose();
+  }
+
+  String? _validarNombre(String? valor) {
+    if ((valor ?? '').trim().length < 2) {
+      return 'Escribe un nombre de al menos 2 caracteres.';
+    }
+    return null;
+  }
+
+  String? _validarCorreo(String? valor) {
+    final correo = (valor ?? '').trim();
+    return _correoRegExp.hasMatch(correo)
+        ? null
+        : 'Escribe un correo electrónico válido.';
   }
 
   Future<void> _guardar() async {
@@ -94,23 +110,20 @@ class _PerfilScreenState extends State<PerfilScreen> {
                   TextFormField(
                     controller: _nombreController,
                     enabled: !guardando,
+                    autovalidateMode: AutovalidateMode.onUserInteraction,
                     textCapitalization: TextCapitalization.words,
                     textInputAction: TextInputAction.next,
                     decoration: const InputDecoration(
                       labelText: 'Nombre',
                       prefixIcon: Icon(Icons.person_outline),
                     ),
-                    validator: (valor) {
-                      if ((valor ?? '').trim().length < 2) {
-                        return 'Escribe un nombre de al menos 2 caracteres.';
-                      }
-                      return null;
-                    },
+                    validator: _validarNombre,
                   ),
                   const SizedBox(height: 16),
                   TextFormField(
                     controller: _correoController,
                     enabled: !guardando,
+                    autovalidateMode: AutovalidateMode.onUserInteraction,
                     keyboardType: TextInputType.emailAddress,
                     textInputAction: TextInputAction.done,
                     autocorrect: false,
@@ -118,16 +131,7 @@ class _PerfilScreenState extends State<PerfilScreen> {
                       labelText: 'Correo electrónico',
                       prefixIcon: Icon(Icons.email_outlined),
                     ),
-                    validator: (valor) {
-                      final correo = (valor ?? '').trim();
-                      final valido = RegExp(
-                        r'^[^\s@]+@[^\s@]+\.[^\s@]+$',
-                      ).hasMatch(correo);
-
-                      return valido
-                          ? null
-                          : 'Escribe un correo electrónico válido.';
-                    },
+                    validator: _validarCorreo,
                     onFieldSubmitted: (_) => _guardar(),
                   ),
                   const SizedBox(height: 24),
