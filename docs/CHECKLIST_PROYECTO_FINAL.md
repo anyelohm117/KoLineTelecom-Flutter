@@ -20,6 +20,13 @@ Base de revisión: `main` en `a34149d`. Entrega en Classroom el 10 de diciembre 
 
 ## Deyla · Tareas sencillas
 
+### Avance para el 3 de diciembre
+
+- [ ] En su rama `feature/deyla-avance-bienvenida`, ajustar únicamente `lib/features/perfil/onboarding_screen.dart`. Mostrar tres pasos concretos: completar el perfil, registrar un reporte y consultar su estado. Cambiar el texto del botón a «Continuar al perfil» y conservar `onPressed: onContinuar`.
+- [ ] Partir de `origin/feature/proyecto-final-base`, ejecutar `flutter analyze` y probar en Edge que se vean los tres pasos y que el botón abra el perfil. Guardar una captura real y subir su commit a la rama. Mantener la rama separada de `main` para la demostración.
+
+### Resto de la entrega
+
 - [ ] Revisar bienvenida y perfil. Ajustar etiquetas, mensajes de campos vacíos y espacios en pantallas pequeñas.
 - [ ] Seguir la guía de pruebas de registro, inicio y cierre de sesión cuando Anyelo entregue la versión integrada. Anotar qué pasó y tomar capturas con datos de prueba.
 - [ ] Organizar y numerar las capturas. Redactar la identificación del proyecto, el objetivo, los usuarios y el recorrido básico en el documento breve. Anyelo aporta la arquitectura y las instrucciones técnicas.
