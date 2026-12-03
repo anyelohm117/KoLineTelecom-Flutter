@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../../../core/theme/app_colors.dart';
-import '../../../models/ticket.dart';
-import '../../../providers/ticket_provider.dart';
+import '../../core/theme/app_colors.dart';
+import '../../models/ticket.dart';
+import '../../providers/ticket_provider.dart';
 import 'consulta_tickets_controller.dart';
 import 'ticket_detalle_screen.dart';
 import 'widgets/ticket_card.dart';

@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
-import '../../../../core/theme/app_colors.dart';
-import '../../../../models/ticket.dart';
+import '../../../core/theme/app_colors.dart';
+import '../../../models/ticket.dart';
 import 'estado_ticket_chip.dart';
 
 class TicketCard extends StatelessWidget {
