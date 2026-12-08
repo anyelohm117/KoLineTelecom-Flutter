@@ -4,9 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import 'core/theme/app_theme.dart';
+import 'features/acceso/login_page.dart';
 import 'features/panel/home_page.dart';
 import 'features/perfil/data/perfil_repository_local.dart';
-import 'features/perfil/inicio_page.dart';
 import 'features/perfil/perfil_controller.dart';
 import 'firebase_options.dart';
 import 'providers/ticket_provider.dart';
@@ -67,7 +67,7 @@ class _KoLineAppState extends State<KoLineApp> {
                         body: Center(child: CircularProgressIndicator()),
                       )
                     : usuario == null
-                        ? const InicioPage()
+                        ? const LoginPage()
                         : HomePage(
                             admin: false,
                             nombreCuenta: usuario.displayName,
