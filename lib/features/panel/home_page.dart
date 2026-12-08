@@ -15,10 +15,16 @@ import '../consulta_tickets/tickets_screen.dart';
 
 class HomePage extends StatefulWidget {
   final bool admin;
+  final String? nombreCuenta;
+  final String? correoCuenta;
+  final Future<void> Function()? onCerrarSesion;
 
   const HomePage({
     super.key,
     required this.admin,
+    this.nombreCuenta,
+    this.correoCuenta,
+    this.onCerrarSesion,
   });
 
   @override
@@ -44,6 +50,23 @@ class _HomePageState extends State<HomePage> {
         ),
       ),
     );
+  }
+
+  Future<void> _cerrarSesion() async {
+    final cerrarSesion = widget.onCerrarSesion;
+    if (cerrarSesion == null) {
+      Navigator.of(context).popUntil((ruta) => ruta.isFirst);
+      return;
+    }
+
+    try {
+      await cerrarSesion();
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('No se pudo cerrar la sesión.')),
+      );
+    }
   }
 
   @override
@@ -81,10 +104,7 @@ class _HomePageState extends State<HomePage> {
                   go(context, const PasswordPage());
                   break;
                 case 'salir':
-                  Navigator.popUntil(
-                    context,
-                    (ruta) => ruta.isFirst,
-                  );
+                  _cerrarSesion();
                   break;
               }
             },
@@ -154,8 +174,8 @@ class _HomePageState extends State<HomePage> {
                       constraints: const BoxConstraints(maxWidth: 1100),
                       child: _content(
                         estadoTickets,
-                        perfil?.nombre,
-                        perfil?.correo,
+                        perfil?.nombre ?? widget.nombreCuenta,
+                        perfil?.correo ?? widget.correoCuenta,
                       ),
                     ),
                   ),

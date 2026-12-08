@@ -64,3 +64,9 @@ El perfil y el saludo personalizado continúan funcionando.
 
 ### Limitación
 Los datos se conservan en memoria durante la sesión.
+
+## Autenticación de Firebase con correo y contraseña
+
+Codex preparó cambios de registro, acceso y cierre de sesión, la documentación
+y pruebas de validación de formularios. La ejecución con Flutter y la
+comprobación contra Firebase quedan pendientes.

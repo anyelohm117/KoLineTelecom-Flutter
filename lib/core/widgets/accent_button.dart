@@ -1,11 +1,10 @@
-
 import 'package:flutter/material.dart';
 import '../theme/app_colors.dart';
 
 // Botón personalizado con color de acento
 class AccentButton extends StatelessWidget {
   final String label;
-  final VoidCallback onPressed;
+  final VoidCallback? onPressed;
 
   const AccentButton({
     super.key,

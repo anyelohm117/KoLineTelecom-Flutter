@@ -6,89 +6,54 @@ La propuesta parte del [proyecto original en PHP](https://github.com/anyelohm117
 
 ## Estado del proyecto
 
-**Etapa actual: beta incorporada; MVP local pendiente de desarrollo.**
+KoLine está configurado para Android y web con el proyecto Firebase
+`kolinetelecom`. El registro, el inicio y el cierre de sesión utilizan Firebase
+Authentication. La bienvenida, el perfil local y la consulta y gestión de tickets
+forman parte del recorrido de la aplicación.
 
-El código de KoLineTelecom_Flutter_Demo.zip ya está incorporado en la raíz (`lib/` y `pubspec.yaml`), con entrada web y archivos de colaboración. La beta concentra todavía sus pantallas en `lib/main.dart`; su separación es una tarea pendiente.
-
-Es un prototipo visual: la búsqueda y los formularios de registro/configuración no guardan datos; faltan detalle de tickets, Provider, Model, Repository, onboarding y assets propios. Esta preparación no implementa el MVP ni certifica la compilación.
-
-La Etapa 1 debe funcionar con datos locales, sin Firebase ni API. La conexión externa corresponde a la Etapa 2.
-
-## Problema que aborda
-
-El proyecto busca apoyar la organización de solicitudes de soporte y ofrecer a los clientes una forma de consultar su seguimiento. También plantea una vista administrativa para organizar usuarios y tickets.
-
-## Usuarios previstos
-
-- **Administrador:** consulta general del sistema y gestión de usuarios y solicitudes.
-- **Cliente:** registro de solicitudes y consulta de sus tickets.
-- **Personal de soporte:** atención y seguimiento de solicitudes; sus permisos y flujo de trabajo se definirán durante el desarrollo.
-
-## Alcance previsto del MVP
-
-| Área | Alcance local por desarrollar |
-| --- | --- |
-| Entrada | Onboarding y perfil/acceso de demostración con validaciones. |
-| Panel | Indicadores calculados desde los tickets locales. |
-| Tickets | Listado, búsqueda y filtros, alta y cambio de estado. |
-| Detalle | Pantalla que reciba el identificador del ticket como argumento. |
-| Datos | Model, Repository local y estado compartido con Provider. |
-| Diseño | Tema global, componentes reutilizables y assets propios. |
-
-Esta tabla es el alcance acordado, no una lista de funciones terminadas. El estado y las responsabilidades se detallan en [Plan de Etapa 1](docs/PLAN_ETAPA1.md).
-
-## Tecnologías
-
-- **Flutter y Dart:** desarrollo de las interfaces.
-- **Visual Studio Code:** entorno de trabajo.
-- **Git y GitHub:** control de versiones y colaboración.
-
-Esta entrega utiliza datos locales. El proyecto PHP/MySQL es una referencia, no un requisito de ejecución. La rúbrica prevé conectar Firebase en la Etapa 2 sustituyendo el Repository.
+El perfil editable y los tickets viven en memoria y se reinician al cambiar de
+sesión o reiniciar la aplicación. La persistencia en Firestore, los roles con
+permisos reales, la recuperación y el cambio de contraseña siguen pendientes.
 
 ## Ejecución local
 
-Los siguientes pasos ejecutan la beta web, pendiente de verificación en las laptops del equipo.
+Usa el SDK que admite el archivo de dependencias bloqueado (Flutter 3.44 o
+superior y Dart 3.13 o superior). Desde la raíz del repositorio:
 
-Se requiere Flutter >=3.27 con Dart >=3.6, Git y un navegador compatible. El mínimo corresponde al uso existente de `Color.withValues`. Los tres deben acordar la misma versión del SDK. Para VS Code, instala las extensiones Flutter y Dart.
-
-```bash
-git clone https://github.com/anyelohm117/KoLineTelecom-Flutter.git
-cd KoLineTelecom-Flutter
-flutter doctor
+```powershell
 flutter pub get
+flutter analyze
+flutter test
 flutter run -d edge
 ```
 
-El comando de Edge está pensado para Windows. Para consultar los dispositivos disponibles:
+Para probar en Android, usa `flutter devices` y ejecuta
+`flutter run -d <id-del-dispositivo>` con el identificador que muestra Flutter.
+Para generar e instalar un APK de prueba, ejecuta
+`flutter build apk --debug` y luego `flutter install -d <id-del-dispositivo>`.
 
-```bash
-flutter devices
-```
+## Prueba de Firebase Authentication
 
-Ejecuta los comandos desde la carpeta que contiene `pubspec.yaml`. La entrada web está incluida; no hace falta ejecutar `flutter create .` para Edge. Android todavía debe generarse y verificarse antes del APK: consulta [CONTRIBUTING.md](CONTRIBUTING.md). El primer `flutter pub get` genera `pubspec.lock`, que debe subirse después de acordar el SDK.
+En Firebase Console, confirma que Correo electrónico/contraseña está habilitado
+en el proyecto `kolinetelecom`. Usa una cuenta de prueba.
 
-**Validación pendiente:** no se ejecutaron Flutter ni compilación en el entorno que preparó esta base. Registra en tu laptop el resultado de `flutter analyze` y de ejecutar el recorrido.
+1. Abre la bienvenida, completa el perfil local y elige **Regístrate aquí**.
+   Crea una cuenta y confirma que aparece en **Authentication → Usuarios**.
+2. Confirma que el registro abre el panel. Recarga la app y verifica que la
+   sesión se restaura.
+3. En el menú de la cuenta elige **Cerrar sesión**. Confirma que sales del panel.
+4. Regresa al acceso. Comprueba que una contraseña incorrecta se rechaza
+   y que la contraseña correcta abre el panel.
+5. Repite el recorrido con otra cuenta y confirma que su lista local
+   comienza vacía.
 
-## Próximos pasos de Etapa 1
-
-- Confirmar la ruta: cliente real o problemática social.
-- Separar las pantallas y preparar Model, Repository y Provider siguiendo Vivero+.
-- Completar listado, detalle con argumentos, alta y seguimiento de tickets.
-- Completar entrada, assets, validaciones y pruebas.
-- Revisar definición y wireframes; redactar documentación final del equipo.
-- Preparar APK o video y demo de 5 a 7 minutos.
-
-## Backlog de Etapa 2
-
-- Firebase y persistencia externa mediante reemplazo del Repository.
-- Autenticación y permisos reales.
-- Sincronización entre usuarios y dispositivos.
-- Gestión de cuentas y recuperación de contraseña.
-- Despliegue y mejoras derivadas de la validación.
+Las pruebas de widgets verifican la validación de formularios sin contactar a
+Firebase. Registra por separado los resultados de la prueba manual en Edge y
+Android.
 
 ## Colaboración
 
-Consulta [la guía de colaboración](CONTRIBUTING.md). Cada integrante desarrolla y prueba su función en una rama y abre un pull request hacia `main`. Las tareas están en [el plan](docs/PLAN_ETAPA1.md); las ramas se crean al empezar cada función. No hay avances atribuidos a Vielka o Deyla en esta preparación.
+Consulta [la guía de colaboración](CONTRIBUTING.md). Cada integrante desarrolla y prueba su función en una rama y abre un pull request hacia `main`. Las tareas están en el [checklist del proyecto final](docs/CHECKLIST_PROYECTO_FINAL.md).
 
 La procedencia de la beta y el apoyo de IA se registran en [AI_LOG.md](AI_LOG.md). El equipo debe revisar con el docente su reutilización y redactar su documentación final conforme a la rúbrica.
 
