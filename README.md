@@ -12,9 +12,10 @@ Authentication. Al abrir la aplicación sin sesión o al cerrar sesión, se mues
 el formulario de acceso. La personalización está disponible desde **Mi perfil**
 en el panel.
 
-El perfil editable y los tickets viven en memoria y se reinician al cambiar de
-sesión o reiniciar la aplicación. La persistencia en Firestore, los roles con
-permisos reales, la recuperación y el cambio de contraseña siguen pendientes.
+El perfil editable vive en memoria durante la sesión. Los tickets se guardan
+en Cloud Firestore bajo `usuarios/{uid}/tickets/{ticketId}`. Cada cuenta
+consulta y actualiza sus propios tickets. Los roles con permisos reales, la
+recuperación y el cambio de contraseña siguen pendientes.
 
 ## Ejecución local
 
@@ -46,12 +47,34 @@ en el proyecto `kolinetelecom`. Usa una cuenta de prueba.
    elige **Cerrar sesión** y confirma que se abre el formulario de acceso.
 4. Comprueba que una contraseña incorrecta se rechaza
    y que la contraseña correcta abre el panel.
-5. Repite el recorrido con otra cuenta y confirma que su lista local
-   comienza vacía.
 
 Las pruebas de widgets verifican la validación de formularios sin contactar a
 Firebase. Registra por separado los resultados de la prueba manual en Edge y
 Android.
+
+## Prueba de tickets en Cloud Firestore
+
+En el proyecto `kolinetelecom`, habilita la base de datos predeterminada de
+Cloud Firestore en modo producción si aún no existe. Publica las reglas de
+`firestore.rules` desde Firebase Console o desde la raíz del repositorio con
+Firebase CLI:
+
+```powershell
+firebase deploy --only firestore:rules --project kolinetelecom
+```
+
+Si el proyecto ya tiene reglas para otras colecciones, conserva sus bloques
+y añade el bloque de tickets antes de publicar.
+
+1. Inicia sesión con una cuenta de prueba, crea un ticket y comprueba que
+   aparece en el listado.
+2. Recarga la aplicación y confirma que el ticket se conserva. Cambia su estado
+   y recarga de nuevo para comprobar que el cambio también se conserva.
+3. Inicia sesión con otra cuenta y confirma que el ticket anterior no aparece.
+   En el simulador de reglas, verifica que el segundo UID recibe una denegación
+   al intentar leer o actualizar la ruta del ticket de la primera cuenta.
+4. Verifica el documento en la pestaña **Datos** de Firestore dentro de
+   `usuarios/{uid}/tickets`.
 
 ## Colaboración
 

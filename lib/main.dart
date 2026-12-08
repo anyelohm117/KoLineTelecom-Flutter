@@ -1,3 +1,4 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
@@ -10,7 +11,7 @@ import 'features/perfil/data/perfil_repository_local.dart';
 import 'features/perfil/perfil_controller.dart';
 import 'firebase_options.dart';
 import 'providers/ticket_provider.dart';
-import 'repositories/ticket_repository_local.dart';
+import 'repositories/ticket_repository_firestore.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -41,11 +42,15 @@ class _KoLineAppState extends State<KoLineApp> {
         return MultiProvider(
           key: ValueKey<String?>(usuario?.uid),
           providers: [
-            ChangeNotifierProvider<TicketProvider>(
-              create: (_) => TicketProvider(
-                repository: TicketRepositoryLocal(),
-              )..cargar(),
-            ),
+            if (usuario != null)
+              ChangeNotifierProvider<TicketProvider>(
+                create: (_) => TicketProvider(
+                  repository: TicketRepositoryFirestore(
+                    firestore: FirebaseFirestore.instance,
+                    uid: usuario.uid,
+                  ),
+                )..cargar(),
+              ),
             ChangeNotifierProvider<PerfilController>(
               create: (_) => PerfilController(
                 repository: PerfilRepositoryLocal(),

@@ -1,0 +1,41 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function esTitular(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+
+    function estadoValido(estado) {
+      return estado in ['abierto', 'enProceso', 'resuelto'];
+    }
+
+    function textoValido(texto) {
+      return texto is string && texto.size() > 0;
+    }
+
+    function ticketValido(ticketId) {
+      let datos = request.resource.data;
+      let campos = [
+        'folio', 'cliente', 'asunto', 'descripcion',
+        'categoria', 'estado', 'fechaCreacion'
+      ];
+      return datos.keys().hasAll(campos) && datos.keys().hasOnly(campos)
+        && datos.folio == 'TK-' + ticketId
+        && textoValido(datos.cliente)
+        && textoValido(datos.asunto)
+        && textoValido(datos.descripcion)
+        && datos.categoria in ['sinServicio', 'lentitud', 'otro']
+        && datos.estado == 'abierto'
+        && datos.fechaCreacion is timestamp;
+    }
+
+    match /usuarios/{uid}/tickets/{ticketId} {
+      allow read: if esTitular(uid);
+      allow create: if esTitular(uid) && ticketValido(ticketId);
+      allow update: if esTitular(uid)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['estado'])
+        && estadoValido(request.resource.data.estado);
+    }
+  }
+}
