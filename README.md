@@ -8,8 +8,9 @@ La propuesta parte del [proyecto original en PHP](https://github.com/anyelohm117
 
 KoLine está configurado para Android y web con el proyecto Firebase
 `kolinetelecom`. El registro, el inicio y el cierre de sesión utilizan Firebase
-Authentication. La bienvenida, el perfil local y la consulta y gestión de tickets
-forman parte del recorrido de la aplicación.
+Authentication. Al abrir la aplicación sin sesión o al cerrar sesión, se muestra
+el formulario de acceso. La personalización está disponible desde **Mi perfil**
+en el panel.
 
 El perfil editable y los tickets viven en memoria y se reinician al cambiar de
 sesión o reiniciar la aplicación. La persistencia en Firestore, los roles con
@@ -37,12 +38,13 @@ Para generar e instalar un APK de prueba, ejecuta
 En Firebase Console, confirma que Correo electrónico/contraseña está habilitado
 en el proyecto `kolinetelecom`. Usa una cuenta de prueba.
 
-1. Abre la bienvenida, completa el perfil local y elige **Regístrate aquí**.
+1. En la pantalla de acceso, elige **Regístrate aquí**.
    Crea una cuenta y confirma que aparece en **Authentication → Usuarios**.
 2. Confirma que el registro abre el panel. Recarga la app y verifica que la
    sesión se restaura.
-3. En el menú de la cuenta elige **Cerrar sesión**. Confirma que sales del panel.
-4. Regresa al acceso. Comprueba que una contraseña incorrecta se rechaza
+3. En el menú de la cuenta, elige **Mi perfil** para editar tus datos. Luego
+   elige **Cerrar sesión** y confirma que se abre el formulario de acceso.
+4. Comprueba que una contraseña incorrecta se rechaza
    y que la contraseña correcta abre el panel.
 5. Repite el recorrido con otra cuenta y confirma que su lista local
    comienza vacía.
