@@ -30,6 +30,69 @@ service cloud.firestore {
         && datos.fechaCreacion is timestamp;
     }
 
+    function autenticado() {
+      return request.auth != null;
+    }
+
+    function perfilValido() {
+      let datos = request.resource.data;
+      let campos = ['rol', 'nombre', 'correo', 'correoContacto', 'creadoEn', 'actualizadoEn'];
+      return datos.keys().hasAll(campos) && datos.keys().hasOnly(campos)
+        && datos.rol in ['admin', 'cliente', 'tecnico', 'empleado']
+        && datos.nombre is string && datos.nombre.size() <= 150
+        && datos.correo == request.auth.token.email
+        && datos.correoContacto is string
+        && datos.correoContacto.size() > 0 && datos.correoContacto.size() <= 254
+        && datos.creadoEn is timestamp
+        && datos.actualizadoEn == request.time;
+    }
+
+    function paqueteDisponible(id, nombre) {
+      let paquete = get(/databases/$(database)/documents/paquetes_internet/$(id)).data;
+      return paquete.activo == true && paquete.nombre == nombre;
+    }
+
+    function instalacionValida() {
+      let datos = request.resource.data;
+      let campos = [
+        'usuarioUid', 'paqueteId', 'paqueteNombre', 'domicilio', 'telefono',
+        'estado', 'creadaEn'
+      ];
+      return datos.keys().hasAll(campos) && datos.keys().hasOnly(campos)
+        && datos.usuarioUid == request.auth.uid
+        && datos.paqueteId is string && datos.paqueteId.matches('^[A-Za-z0-9_-]+$')
+        && textoValido(datos.paqueteNombre)
+        && datos.domicilio is string
+        && datos.domicilio.size() >= 5 && datos.domicilio.size() <= 300
+        && datos.telefono is string
+        && datos.telefono.size() >= 10 && datos.telefono.size() <= 25
+        && datos.estado == 'solicitada' && datos.creadaEn == request.time
+        && paqueteDisponible(datos.paqueteId, datos.paqueteNombre);
+    }
+
+    match /roles/{rolId} {
+      allow read: if autenticado();
+    }
+
+    match /usuarios/{uid} {
+      allow get: if esTitular(uid);
+      allow create: if esTitular(uid) && perfilValido()
+        && request.resource.data.rol == 'cliente'
+        && request.resource.data.creadoEn == request.time;
+      allow update: if esTitular(uid) && perfilValido()
+        && request.resource.data.rol == resource.data.rol
+        && request.resource.data.creadoEn == resource.data.get('creadoEn', request.time);
+    }
+
+    match /paquetes_internet/{paqueteId} {
+      allow read: if autenticado() && resource.data.activo == true;
+    }
+
+    match /instalaciones/{instalacionId} {
+      allow read: if autenticado() && resource.data.usuarioUid == request.auth.uid;
+      allow create: if autenticado() && instalacionValida();
+    }
+
     match /usuarios/{uid}/tickets/{ticketId} {
       allow read: if esTitular(uid);
       allow create: if esTitular(uid) && ticketValido(ticketId);

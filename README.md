@@ -12,10 +12,11 @@ Authentication. Al abrir la aplicación sin sesión o al cerrar sesión, se mues
 el formulario de acceso. La personalización está disponible desde **Mi perfil**
 en el panel.
 
-El perfil editable vive en memoria durante la sesión. Los tickets se guardan
-en Cloud Firestore bajo `usuarios/{uid}/tickets/{ticketId}`. Cada cuenta
-consulta y actualiza sus propios tickets. Los roles con permisos reales, la
-recuperación y el cambio de contraseña siguen pendientes.
+Los perfiles y los tickets se guardan en Firestore por UID. El panel muestra el
+rol guardado en el perfil. El catálogo de paquetes y las solicitudes de
+instalación se abren desde **Paquetes e instalaciones** en el panel.
+La gestión interna de instalaciones y la recuperación y cambio de contraseña
+siguen pendientes.
 
 ## Ejecución local
 
@@ -75,6 +76,31 @@ y añade el bloque de tickets antes de publicar.
    al intentar leer o actualizar la ruta del ticket de la primera cuenta.
 4. Verifica el documento en la pestaña **Datos** de Firestore dentro de
    `usuarios/{uid}/tickets`.
+
+## Estructura de Cloud Firestore
+
+| Ruta | Campos |
+| --- | --- |
+| `roles/{rol}` | `nombre`. Los IDs admitidos son `admin`, `cliente`, `tecnico`, `empleado`. |
+| `usuarios/{uid}` | `nombre`, `correo` de Authentication, `correoContacto`, `rol`, `creadoEn` y `actualizadoEn`. |
+| `usuarios/{uid}/tickets/{id}` | `folio`, `cliente`, `asunto`, `descripcion`, `categoria`, `estado` y `fechaCreacion`. |
+| `paquetes_internet/{id}` | `nombre`, `descripcion`, `bajadaMbps`, `subidaMbps`, `precioMensualCentavos`, `costoInstalacionCentavos` y `activo`. |
+| `instalaciones/{id}` | `usuarioUid`, `paqueteId`, `paqueteNombre`, `domicilio`, `telefono`, `estado` y `creadaEn`. |
+
+Los nuevos perfiles reciben `cliente`. Una cuenta con permisos de
+administración en Firebase puede cambiar el rol de un perfil desde la consola.
+Los roles guardados se muestran en la app, y las reglas conservan el acceso por
+titular para los tickets y las instalaciones.
+
+Para cargar un paquete desde Firebase Console, usa un ID con letras, números,
+guiones o guiones bajos, velocidades enteras expresadas en Mbps, importes
+enteros en centavos de MXN y `activo` de tipo booleano. Actívalo cuando el
+precio, las velocidades y el costo estén confirmados.
+
+Para verificar el flujo, publica las reglas y entra con dos cuentas de prueba.
+Comprueba que el perfil persiste al recargar. Con un paquete activo, solicita
+una instalación con datos de prueba y confirma que solo la primera cuenta
+puede consultarla. Repite la prueba con los tickets.
 
 ## Colaboración
 

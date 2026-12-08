@@ -18,6 +18,7 @@ class PerfilController extends ChangeNotifier {
 
   /// Mensaje del último error ocurrido, si lo hubo.
   String? _error;
+  bool _descartado = false;
 
   /// Perfil actual, o `null` antes de cargar o guardar uno.
   PerfilLocal? get perfil => _perfil;
@@ -37,7 +38,7 @@ class PerfilController extends ChangeNotifier {
     } catch (_) {
       _error = 'No se pudo cargar el perfil.';
     } finally {
-      notifyListeners();
+      if (!_descartado) notifyListeners();
     }
   }
 
@@ -68,7 +69,13 @@ class PerfilController extends ChangeNotifier {
       return false;
     } finally {
       _guardando = false;
-      notifyListeners();
+      if (!_descartado) notifyListeners();
     }
+  }
+
+  @override
+  void dispose() {
+    _descartado = true;
+    super.dispose();
   }
 }

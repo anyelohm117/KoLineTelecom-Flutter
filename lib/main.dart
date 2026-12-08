@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 import 'core/theme/app_theme.dart';
 import 'features/acceso/login_page.dart';
 import 'features/panel/home_page.dart';
+import 'features/perfil/data/perfil_repository_firestore.dart';
 import 'features/perfil/data/perfil_repository_local.dart';
 import 'features/perfil/perfil_controller.dart';
 import 'firebase_options.dart';
@@ -53,7 +54,12 @@ class _KoLineAppState extends State<KoLineApp> {
               ),
             ChangeNotifierProvider<PerfilController>(
               create: (_) => PerfilController(
-                repository: PerfilRepositoryLocal(),
+                repository: usuario == null
+                    ? PerfilRepositoryLocal()
+                    : PerfilRepositoryFirestore(
+                        firestore: FirebaseFirestore.instance,
+                        usuario: usuario,
+                      ),
               )..cargar(),
             ),
           ],
@@ -73,13 +79,46 @@ class _KoLineAppState extends State<KoLineApp> {
                       )
                     : usuario == null
                         ? const LoginPage()
-                        : HomePage(
-                            admin: false,
-                            nombreCuenta: usuario.displayName,
-                            correoCuenta: usuario.email,
-                            onCerrarSesion: FirebaseAuth.instance.signOut,
-                          ),
+                        : PanelAutenticado(user: usuario),
           ),
+        );
+      },
+    );
+  }
+}
+
+class PanelAutenticado extends StatefulWidget {
+  const PanelAutenticado({super.key, required this.user});
+
+  final User user;
+
+  @override
+  State<PanelAutenticado> createState() => _PanelAutenticadoState();
+}
+
+class _PanelAutenticadoState extends State<PanelAutenticado> {
+  late final _perfil = FirebaseFirestore.instance
+      .collection('usuarios')
+      .doc(widget.user.uid)
+      .snapshots();
+
+  @override
+  Widget build(BuildContext context) {
+    return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+      stream: _perfil,
+      builder: (context, snapshot) {
+        final rol = switch (snapshot.data?.data()?['rol']) {
+          'admin' => 'Admin',
+          'tecnico' => 'Técnico',
+          'empleado' => 'Empleado',
+          _ => 'Cliente',
+        };
+        return HomePage(
+          uid: widget.user.uid,
+          rol: rol,
+          nombreCuenta: widget.user.displayName,
+          correoCuenta: widget.user.email,
+          onCerrarSesion: FirebaseAuth.instance.signOut,
         );
       },
     );

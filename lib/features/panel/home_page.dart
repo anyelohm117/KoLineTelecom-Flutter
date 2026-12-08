@@ -10,18 +10,21 @@ import '../acceso/password_page.dart';
 import '../perfil/perfil_controller.dart';
 import '../perfil/perfil_screen.dart';
 import '../tickets/ticket_form_page.dart';
+import '../servicios/servicios_page.dart';
 
 import '../consulta_tickets/tickets_screen.dart';
 
 class HomePage extends StatefulWidget {
-  final bool admin;
+  final String uid;
+  final String rol;
   final String? nombreCuenta;
   final String? correoCuenta;
   final Future<void> Function()? onCerrarSesion;
 
   const HomePage({
     super.key,
-    required this.admin,
+    required this.uid,
+    required this.rol,
     this.nombreCuenta,
     this.correoCuenta,
     this.onCerrarSesion,
@@ -33,11 +36,10 @@ class HomePage extends StatefulWidget {
 
 class _HomePageState extends State<HomePage> {
   int selected = 0;
-  late bool admin = widget.admin;
 
   final items = const [
     (Icons.dashboard_outlined, 'Resumen'),
-    (Icons.people_alt_outlined, 'Usuarios'),
+    (Icons.people_alt_outlined, 'Mi cuenta'),
     (Icons.receipt_long_outlined, 'Tickets'),
     (Icons.settings_outlined, 'Configuración'),
   ];
@@ -47,6 +49,9 @@ class _HomePageState extends State<HomePage> {
       MaterialPageRoute<void>(
         builder: (routeContext) => PerfilScreen(
           onGuardado: () => Navigator.of(routeContext).pop(),
+          perfilPersistente: true,
+          nombreInicial: widget.nombreCuenta,
+          correoInicial: widget.correoCuenta,
         ),
       ),
     );
@@ -97,9 +102,6 @@ class _HomePageState extends State<HomePage> {
                 case 'perfil':
                   _abrirPerfil();
                   break;
-                case 'rol':
-                  setState(() => admin = !admin);
-                  break;
                 case 'clave':
                   go(context, const PasswordPage());
                   break;
@@ -112,12 +114,6 @@ class _HomePageState extends State<HomePage> {
               const PopupMenuItem(
                 value: 'perfil',
                 child: Text('Mi perfil'),
-              ),
-              PopupMenuItem(
-                value: 'rol',
-                child: Text(
-                  'Vista ${admin ? 'cliente' : 'administrador'}',
-                ),
               ),
               const PopupMenuItem(
                 value: 'clave',
@@ -146,7 +142,7 @@ class _HomePageState extends State<HomePage> {
                         const SizedBox(height: 25),
                         Center(
                           child: Text(
-                            admin ? 'ADMINISTRACIÓN' : 'PORTAL CLIENTE',
+                            widget.rol.toUpperCase(),
                             style: const TextStyle(
                               color: cyan,
                               fontWeight: FontWeight.bold,
@@ -174,7 +170,9 @@ class _HomePageState extends State<HomePage> {
                       constraints: const BoxConstraints(maxWidth: 1100),
                       child: _content(
                         estadoTickets,
-                        perfil?.nombre ?? widget.nombreCuenta,
+                        (perfil?.nombre.isNotEmpty ?? false)
+                            ? perfil?.nombre
+                            : widget.nombreCuenta,
                         perfil?.correo ?? widget.correoCuenta,
                       ),
                     ),
@@ -208,14 +206,14 @@ class _HomePageState extends State<HomePage> {
     String? nombre,
     String? correo,
   ) {
-    // Configuración conectada al perfil local.
+    // Configuración del perfil.
     if (selected == 3) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const _Heading(
             'Configuración',
-            'Tu perfil de esta sesión',
+            'Tu perfil de KoLine',
           ),
           const SizedBox(height: 15),
           _Card(
@@ -263,47 +261,25 @@ class _HomePageState extends State<HomePage> {
       );
     }
 
-    // Tickets locales y cambio de estado.
+    // Tickets y cambio de estado.
     // Consulta, búsqueda, filtros y detalle de Vielka.
     if (selected == 2) {
       return const TicketsScreen(embedded: true);
     }
 
-    // Usuarios de demostración.
     if (selected == 1) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const _Heading(
-            'Usuarios',
-            'Consulta de registros • datos de demostración',
-          ),
+          const _Heading('Mi cuenta', 'Perfil de usuario y rol asignado'),
           const SizedBox(height: 18),
           _Card(
-            child: Column(
-              children: [
-                const TextField(
-                  decoration: InputDecoration(
-                    prefixIcon: Icon(Icons.search),
-                    hintText: 'Buscar usuarios',
-                  ),
-                ),
-                const SizedBox(height: 12),
-                for (var i = 0; i < 4; i++)
-                  ListTile(
-                    leading: CircleAvatar(
-                      backgroundColor: cyan.withValues(alpha: .12),
-                      child: const Icon(
-                        Icons.person,
-                        color: cyan,
-                      ),
-                    ),
-                    title: Text('Usuario de ejemplo ${i + 1}'),
-                    subtitle: const Text('Registro de demostración'),
-                    trailing: const Icon(Icons.chevron_right),
-                    onTap: () => notice(context),
-                  ),
-              ],
+            child: ListTile(
+              leading: const Icon(Icons.account_circle_outlined, color: cyan),
+              title: Text(nombre ?? 'Mi perfil'),
+              subtitle: Text([widget.rol, if (correo != null) correo].join(' · ')),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: _abrirPerfil,
             ),
           ),
         ],
@@ -316,12 +292,12 @@ class _HomePageState extends State<HomePage> {
       children: [
         _Heading(
           nombre == null ? 'Bienvenido a KoLine' : 'Hola, $nombre',
-          'Panel ${admin ? 'administrativo' : 'de cliente'}'
+          'Panel · ${widget.rol}'
           ' • KoLine Telecom',
         ),
         const SizedBox(height: 10),
         const Text(
-          'Tickets con datos locales • los demás indicadores '
+          'Tickets guardados en Firestore • los demás indicadores '
           'son demostrativos',
           style: TextStyle(
             color: Colors.white54,
@@ -379,7 +355,7 @@ class _HomePageState extends State<HomePage> {
                   OutlinedButton.icon(
                     onPressed: () => setState(() => selected = 1),
                     icon: const Icon(Icons.people_outline),
-                    label: const Text('Ver usuarios'),
+                    label: const Text('Ver mi cuenta'),
                   ),
                   OutlinedButton.icon(
                     onPressed: () => setState(() => selected = 2),
@@ -387,9 +363,9 @@ class _HomePageState extends State<HomePage> {
                     label: const Text('Ver tickets'),
                   ),
                   OutlinedButton.icon(
-                    onPressed: () => setState(() => admin = !admin),
-                    icon: const Icon(Icons.swap_horiz),
-                    label: const Text('Cambiar vista de rol'),
+                    onPressed: () => go(context, ServiciosPage(uid: widget.uid)),
+                    icon: const Icon(Icons.wifi),
+                    label: const Text('Paquetes e instalaciones'),
                   ),
                   OutlinedButton.icon(
                     onPressed: () => go(
