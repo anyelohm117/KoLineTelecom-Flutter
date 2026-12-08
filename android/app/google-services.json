@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "776062962765",
+    "project_id": "kolinetelecom",
+    "storage_bucket": "kolinetelecom.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:776062962765:android:93959e4e60c9b663ade004",
+        "android_client_info": {
+          "package_name": "com.example.koline_telecom"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAzazgI3Dtn5tppoTI779l4M6A7Z0ZH0O4"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
