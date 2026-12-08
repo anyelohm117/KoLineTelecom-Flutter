@@ -1,4 +1,4 @@
-
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/theme/app_colors.dart';
@@ -6,7 +6,6 @@ import '../../core/navigation/app_navigation.dart';
 import '../../core/widgets/auth_shell.dart';
 import '../../core/widgets/accent_button.dart';
 
-import '../panel/home_page.dart';
 import 'register_page.dart';
 import 'recovery_page.dart';
 
@@ -26,6 +25,35 @@ class _LoginPageState extends State<LoginPage> {
 
   // Control de visibilidad de la contraseña
   bool obscured = true;
+  bool _enviando = false;
+
+  Future<void> _iniciarSesion() async {
+    if (_enviando || !(formKey.currentState?.validate() ?? false)) return;
+
+    FocusScope.of(context).unfocus();
+    setState(() => _enviando = true);
+    try {
+      await FirebaseAuth.instance.signInWithEmailAndPassword(
+        email: email.text.trim(),
+        password: password.text,
+      );
+    } on FirebaseAuthException catch (error) {
+      if (!mounted) return;
+      final mensaje = switch (error.code) {
+        'invalid-credential' || 'wrong-password' || 'user-not-found' =>
+          'El correo o la contraseña son incorrectos.',
+        'invalid-email' => 'Introduce un correo válido.',
+        'network-request-failed' => 'Revisa tu conexión e inténtalo de nuevo.',
+        'too-many-requests' => 'Espera un momento antes de volver a intentar.',
+        _ => 'No se pudo iniciar sesión (${error.code}).',
+      };
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(mensaje)),
+      );
+    } finally {
+      if (mounted) setState(() => _enviando = false);
+    }
+  }
 
   @override
   void dispose() {
@@ -50,6 +78,7 @@ class _LoginPageState extends State<LoginPage> {
 
               TextFormField(
                 controller: email,
+                enabled: !_enviando,
                 keyboardType: TextInputType.emailAddress,
                 decoration: const InputDecoration(
                   prefixIcon: Icon(Icons.email_outlined),
@@ -69,6 +98,7 @@ class _LoginPageState extends State<LoginPage> {
 
               TextFormField(
                 controller: password,
+                enabled: !_enviando,
                 obscureText: obscured,
                 decoration: InputDecoration(
                   prefixIcon: const Icon(Icons.lock_outline),
@@ -99,15 +129,8 @@ class _LoginPageState extends State<LoginPage> {
 
               // Botón de inicio de sesión
               AccentButton(
-                label: 'Iniciar sesión →',
-                onPressed: () {
-                  if (formKey.currentState!.validate()) {
-                    go(
-                      context,
-                      const HomePage(admin: true),
-                    );
-                  }
-                },
+                label: _enviando ? 'Ingresando…' : 'Iniciar sesión →',
+                onPressed: _enviando ? null : _iniciarSesion,
               ),
             ],
           ),
@@ -152,19 +175,6 @@ class _LoginPageState extends State<LoginPage> {
             style: TextStyle(
               color: Colors.white54,
             ),
-          ),
-        ),
-
-        const SizedBox(height: 8),
-
-        // Mensaje informativo de la versión demo
-        const Text(
-          'DEMO: cualquier correo válido y contraseña '
-          'abren el panel visual.',
-          textAlign: TextAlign.center,
-          style: TextStyle(
-            color: Colors.white38,
-            fontSize: 11,
           ),
         ),
       ],

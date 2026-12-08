@@ -1,5 +1,5 @@
 name: koline_telecom
-description: Vista navegable Flutter de KoLine Telecom (demostracion sin backend).
+description: Aplicación Flutter para la gestión de tickets de KoLine Telecom.
 publish_to: none
 version: 1.0.0+1
 environment:
