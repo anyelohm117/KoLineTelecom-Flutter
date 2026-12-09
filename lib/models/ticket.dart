@@ -1,17 +1,8 @@
-
- // Estados disponibles para un ticket
-enum EstadoTicket {
-  abierto,
-  enProceso,
-  resuelto,
-}
+// Estados disponibles para un ticket
+enum EstadoTicket { abierto, enProceso, resuelto }
 
 // Categorías de los tickets de soporte
-enum CategoriaTicket {
-  sinServicio,
-  lentitud,
-  otro,
-}
+enum CategoriaTicket { sinServicio, lentitud, otro }
 
 // Modelo de datos para representar un ticket
 class Ticket {
@@ -23,6 +14,13 @@ class Ticket {
   final String cliente;
   final String asunto;
   final String descripcion;
+
+  final String? clienteUid;
+  final String? servicioId;
+  final String? paqueteId;
+  final String? paqueteNombre;
+  final String? creadoPorUid;
+  final String? creadoPorRol;
 
   // Clasificación y estado del ticket
   final CategoriaTicket categoria;
@@ -41,5 +39,11 @@ class Ticket {
     required this.categoria,
     required this.fechaCreacion,
     this.estado = EstadoTicket.abierto,
+    this.clienteUid,
+    this.servicioId,
+    this.paqueteId,
+    this.paqueteNombre,
+    this.creadoPorUid,
+    this.creadoPorRol,
   });
 }

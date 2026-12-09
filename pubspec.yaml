@@ -6,6 +6,7 @@ environment:
   sdk: '>=3.6.0 <4.0.0'
   flutter: '>=3.27.0'
 dependencies:
+  cloud_firestore: ^7.2.0
   firebase_auth: ^7.1.0
   firebase_core: ^5.2.0
   flutter:
@@ -13,6 +14,16 @@ dependencies:
   provider: ^6.1.5+1
 flutter:
   uses-material-design: true
+  assets:
+    - assets/paquetes/
+  fonts:
+    - family: Open Sans
+      fonts:
+        - asset: assets/fonts/OpenSans-Regular.ttf
+        - asset: assets/fonts/OpenSans-Semibold.ttf
+          weight: 600
+        - asset: assets/fonts/OpenSans-Bold.ttf
+          weight: 700
 dev_dependencies:
   flutter_test:
     sdk: flutter

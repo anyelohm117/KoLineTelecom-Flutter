@@ -7,10 +7,16 @@ import 'perfil_controller.dart';
 
 class PerfilScreen extends StatefulWidget {
   final VoidCallback onGuardado;
+  final bool perfilPersistente;
+  final String? nombreInicial;
+  final String? correoInicial;
 
   const PerfilScreen({
     super.key,
     required this.onGuardado,
+    this.perfilPersistente = false,
+    this.nombreInicial,
+    this.correoInicial,
   });
 
   @override
@@ -27,8 +33,10 @@ class _PerfilScreenState extends State<PerfilScreen> {
     super.initState();
 
     final perfil = context.read<PerfilController>().perfil;
-    _nombreController.text = perfil?.nombre ?? '';
-    _correoController.text = perfil?.correo ?? '';
+    _nombreController.text = (perfil?.nombre.isNotEmpty ?? false)
+        ? perfil!.nombre
+        : widget.nombreInicial ?? '';
+    _correoController.text = perfil?.correo ?? widget.correoInicial ?? '';
   }
 
   @override
@@ -170,10 +178,12 @@ class _PerfilScreenState extends State<PerfilScreen> {
                   child: const Text('Volver sin guardar'),
                 ),
               const SizedBox(height: 18),
-              const Text(
-                'El perfil se conserva durante esta sesión.',
+              Text(
+                widget.perfilPersistente
+                    ? 'El perfil se guarda en tu cuenta.'
+                    : 'El perfil se conserva durante esta sesión.',
                 textAlign: TextAlign.center,
-                style: TextStyle(
+                style: const TextStyle(
                   color: Colors.white54,
                   fontSize: 12,
                 ),

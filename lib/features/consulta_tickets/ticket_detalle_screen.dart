@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../core/widgets/backdrop.dart';
+import '../../models/rol_usuario.dart';
 import '../../models/ticket.dart';
 import '../../providers/ticket_provider.dart';
 import 'consulta_tickets_controller.dart';
@@ -118,6 +119,21 @@ class TicketDetalleScreen extends StatelessWidget {
                                         titulo: 'Cliente',
                                         valor: ticket.cliente,
                                       ),
+                                      if (ticket.paqueteNombre case final paquete?)
+                                        _CampoDetalle(
+                                          titulo: 'Paquete',
+                                          valor: paquete,
+                                        ),
+                                      if (ticket.servicioId case final servicioId?)
+                                        _CampoDetalle(
+                                          titulo: 'Servicio',
+                                          valor: servicioId,
+                                        ),
+                                      if (ticket.creadoPorRol case final rol?)
+                                        _CampoDetalle(
+                                          titulo: 'Rol de quien reportó',
+                                          valor: RolUsuario.values.byName(rol).etiqueta,
+                                        ),
                                       _CampoDetalle(
                                         titulo: 'Categoría',
                                         valor: _categoria(ticket.categoria),

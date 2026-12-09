@@ -1,6 +1,7 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
+import '../../core/firebase/koline_firebase.dart';
 import '../../core/widgets/auth_shell.dart';
 import '../../core/widgets/accent_button.dart';
 
@@ -13,14 +14,12 @@ class RegisterPage extends StatefulWidget {
 }
 
 class _RegisterPageState extends State<RegisterPage> {
-  final _nombre = TextEditingController();
   final _correo = TextEditingController();
   final _contrasena = TextEditingController();
   bool _enviando = false;
 
   @override
   void dispose() {
-    _nombre.dispose();
     _correo.dispose();
     _contrasena.dispose();
     super.dispose();
@@ -29,26 +28,24 @@ class _RegisterPageState extends State<RegisterPage> {
   Future<void> _registrar() async {
     if (_enviando) return;
 
-    final nombre = _nombre.text.trim();
-    final correo = _correo.text.trim();
+    final correo = _correo.text.trim().toLowerCase();
     final contrasena = _contrasena.text;
 
-    if (nombre.length < 2 ||
-        !RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch(correo) ||
+    if (!RegExp(r'^[^\s@/]+@[^\s@/]+\.[^\s@/]+$').hasMatch(correo) ||
         contrasena.length < 6) {
-      _aviso('Escribe tu nombre, un correo válido y al menos 6 caracteres de contraseña.');
+      _aviso('Escribe un correo válido y al menos 6 caracteres de contraseña.');
       return;
     }
 
     FocusScope.of(context).unfocus();
     setState(() => _enviando = true);
     try {
-      final credencial = await FirebaseAuth.instance
+      final credencial = await KoLineFirebase.auth
           .createUserWithEmailAndPassword(email: correo, password: contrasena);
       try {
-        await credencial.user?.updateDisplayName(nombre);
+        await credencial.user?.sendEmailVerification();
       } on FirebaseAuthException {
-        if (mounted) _aviso('Cuenta creada. Puedes completar tu nombre en Mi perfil.');
+        if (mounted) _aviso('Cuenta creada. Reenvía el correo en la pantalla de verificación.');
       }
     } on FirebaseAuthException catch (error) {
       if (!mounted) return;
@@ -76,20 +73,11 @@ class _RegisterPageState extends State<RegisterPage> {
     return AuthShell(
       title: 'Crear cuenta',
       children: [
-        // Campo de nombre completo
-        TextField(
-          controller: _nombre,
-          enabled: !_enviando,
-          decoration: const InputDecoration(
-            labelText: 'Nombre completo',
-            prefixIcon: Icon(
-              Icons.person_outline,
-            ),
-          ),
+        const Text(
+          'Usa el mismo correo que registró tu administrador en la invitación.',
+          textAlign: TextAlign.center,
         ),
-
         const SizedBox(height: 14),
-
         // Campo de correo electrónico
         TextField(
           controller: _correo,

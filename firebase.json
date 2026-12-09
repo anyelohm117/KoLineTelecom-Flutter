@@ -1,1 +1,25 @@
-{"flutter":{"platforms":{"android":{"default":{"projectId":"kolinetelecom","appId":"1:776062962765:android:93959e4e60c9b663ade004","fileOutput":"android/app/google-services.json"}},"dart":{"lib/firebase_options.dart":{"projectId":"kolinetelecom","configurations":{"android":"1:776062962765:android:93959e4e60c9b663ade004","web":"1:776062962765:web:7ed646be4618e807ade004"}}}}}}
+{
+  "firestore": {
+    "rules": "firestore.rules"
+  },
+  "flutter": {
+    "platforms": {
+      "android": {
+        "default": {
+          "projectId": "kolinetelecom",
+          "appId": "1:776062962765:android:93959e4e60c9b663ade004",
+          "fileOutput": "android/app/google-services.json"
+        }
+      },
+      "dart": {
+        "lib/firebase_options.dart": {
+          "projectId": "kolinetelecom",
+          "configurations": {
+            "android": "1:776062962765:android:93959e4e60c9b663ade004",
+            "web": "1:776062962765:web:7ed646be4618e807ade004"
+          }
+        }
+      }
+    }
+  }
+}

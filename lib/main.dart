@@ -1,22 +1,23 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import 'core/firebase/koline_firebase.dart';
 import 'core/theme/app_theme.dart';
+import 'features/acceso/acceso_invitado.dart';
 import 'features/acceso/login_page.dart';
 import 'features/panel/home_page.dart';
+import 'features/perfil/data/perfil_repository_firestore.dart';
 import 'features/perfil/data/perfil_repository_local.dart';
 import 'features/perfil/perfil_controller.dart';
-import 'firebase_options.dart';
+import 'models/rol_usuario.dart';
 import 'providers/ticket_provider.dart';
-import 'repositories/ticket_repository_local.dart';
+import 'repositories/ticket_repository_firestore.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await Firebase.initializeApp(
-    options: DefaultFirebaseOptions.currentPlatform,
-  );
+  await KoLineFirebase.inicializar();
   runApp(const KoLineApp());
 }
 
@@ -28,7 +29,7 @@ class KoLineApp extends StatefulWidget {
 }
 
 class _KoLineAppState extends State<KoLineApp> {
-  final _sesion = FirebaseAuth.instance.userChanges();
+  final _sesion = KoLineFirebase.auth.userChanges();
 
   @override
   Widget build(BuildContext context) {
@@ -41,14 +42,23 @@ class _KoLineAppState extends State<KoLineApp> {
         return MultiProvider(
           key: ValueKey<String?>(usuario?.uid),
           providers: [
-            ChangeNotifierProvider<TicketProvider>(
-              create: (_) => TicketProvider(
-                repository: TicketRepositoryLocal(),
-              )..cargar(),
-            ),
+            if (usuario != null)
+              ChangeNotifierProvider<TicketProvider>(
+                create: (_) => TicketProvider(
+                  repository: TicketRepositoryFirestore(
+                    firestore: KoLineFirebase.firestore,
+                    uid: usuario.uid,
+                  ),
+                )..cargar(),
+              ),
             ChangeNotifierProvider<PerfilController>(
               create: (_) => PerfilController(
-                repository: PerfilRepositoryLocal(),
+                repository: usuario == null
+                    ? PerfilRepositoryLocal()
+                    : PerfilRepositoryFirestore(
+                        firestore: KoLineFirebase.firestore,
+                        usuario: usuario,
+                      ),
               )..cargar(),
             ),
           ],
@@ -63,18 +73,54 @@ class _KoLineAppState extends State<KoLineApp> {
                     ),
                   )
                 : snapshot.connectionState == ConnectionState.waiting
-                    ? const Scaffold(
-                        body: Center(child: CircularProgressIndicator()),
-                      )
-                    : usuario == null
-                        ? const LoginPage()
-                        : HomePage(
-                            admin: false,
-                            nombreCuenta: usuario.displayName,
-                            correoCuenta: usuario.email,
-                            onCerrarSesion: FirebaseAuth.instance.signOut,
-                          ),
+                ? const Scaffold(
+                    body: Center(child: CircularProgressIndicator()),
+                  )
+                : usuario == null
+                ? const LoginPage()
+                : AccesoInvitado(
+                    usuario: usuario,
+                    panel: PanelAutenticado(user: usuario),
+                  ),
           ),
+        );
+      },
+    );
+  }
+}
+
+class PanelAutenticado extends StatefulWidget {
+  const PanelAutenticado({super.key, required this.user});
+
+  final User user;
+
+  @override
+  State<PanelAutenticado> createState() => _PanelAutenticadoState();
+}
+
+class _PanelAutenticadoState extends State<PanelAutenticado> {
+  late final _perfil = KoLineFirebase.firestore
+      .collection('usuarios')
+      .doc(widget.user.uid)
+      .snapshots();
+
+  @override
+  Widget build(BuildContext context) {
+    return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+      stream: _perfil,
+      builder: (context, snapshot) {
+        final rol = switch (snapshot.data?.data()?['rol']) {
+          'admin' => RolUsuario.admin,
+          'tecnico' => RolUsuario.tecnico,
+          'empleado' => RolUsuario.empleado,
+          _ => RolUsuario.cliente,
+        };
+        return HomePage(
+          uid: widget.user.uid,
+          rol: rol,
+          nombreCuenta: widget.user.displayName,
+          correoCuenta: widget.user.email,
+          onCerrarSesion: KoLineFirebase.auth.signOut,
         );
       },
     );

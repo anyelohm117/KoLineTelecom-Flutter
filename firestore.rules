@@ -1,0 +1,359 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function esTitular(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+
+    function estadoValido(estado) {
+      return estado in ['abierto', 'enProceso', 'resuelto'];
+    }
+
+    function textoValido(texto) {
+      return texto is string && texto.size() > 0;
+    }
+
+    function rolDe(uid) {
+      return get(/databases/$(database)/documents/usuarios/$(uid)).data.rol;
+    }
+
+    function tieneRol(rol) {
+      return autenticado() && rolDe(request.auth.uid) == rol;
+    }
+
+    function idValido(id) {
+      return id is string && id.matches('^[A-Za-z0-9_-]+$');
+    }
+
+    function servicioDe(id) {
+      return get(/databases/$(database)/documents/servicios/$(id)).data;
+    }
+
+    function tecnicoAsignado(servicio) {
+      return tieneRol('tecnico') && request.auth.uid in servicio.tecnicosAsignados;
+    }
+
+    function puedeReportar(servicio) {
+      return tieneRol('admin') || tecnicoAsignado(servicio);
+    }
+
+    function coincideServicio(datos, uid) {
+      let servicio = servicioDe(datos.servicioId);
+      return servicio.clienteUid == uid && servicio.estado == 'activo'
+        && datos.paqueteId == servicio.paqueteId
+        && datos.paqueteNombre == servicio.paqueteNombre
+        && datos.cliente == servicio.clienteNombre
+        && puedeReportar(servicio);
+    }
+
+    function ticketValido(ticketId, uid) {
+      let datos = request.resource.data;
+      let campos = [
+        'folio', 'cliente', 'asunto', 'descripcion', 'categoria', 'estado',
+        'fechaCreacion', 'clienteUid', 'servicioId', 'paqueteId',
+        'paqueteNombre', 'creadoPorUid', 'creadoPorRol'
+      ];
+      return datos.keys().hasAll(campos) && datos.keys().hasOnly(campos)
+        && datos.folio == 'TK-' + ticketId
+        && datos.clienteUid == uid && idValido(datos.servicioId)
+        && datos.creadoPorUid == request.auth.uid
+        && datos.creadoPorRol in ['admin', 'tecnico']
+        && tieneRol(datos.creadoPorRol)
+        && textoValido(datos.asunto) && datos.asunto.size() <= 150
+        && textoValido(datos.descripcion) && datos.descripcion.size() <= 2000
+        && datos.categoria in ['sinServicio', 'lentitud', 'otro']
+        && datos.estado == 'abierto' && datos.fechaCreacion == request.time
+        && coincideServicio(datos, uid);
+    }
+
+    function autenticado() {
+      return request.auth != null;
+    }
+
+    function tienePerfil() {
+      return autenticado()
+        && exists(/databases/$(database)/documents/usuarios/$(request.auth.uid));
+    }
+
+    function correoVerificado(correo) {
+      return autenticado() && request.auth.token.email_verified == true
+        && request.auth.token.email is string
+        && request.auth.token.email.lower() == correo;
+    }
+
+    function invitacionValida(correo) {
+      let datos = request.resource.data;
+      let campos = ['correo', 'nombre', 'rol', 'creadaPorUid', 'creadaEn', 'estado'];
+      return datos.keys().hasAll(campos) && datos.keys().hasOnly(campos)
+        && datos.correo == correo && correo == correo.lower()
+        && correo.size() <= 254 && correo.matches('^[^@ /]+@[^@ /]+[.][^@ /]+$')
+        && datos.nombre is string && datos.nombre.size() >= 2 && datos.nombre.size() <= 150
+        && datos.rol in ['cliente', 'empleado']
+        && datos.creadaPorUid == request.auth.uid
+        && datos.creadaEn == request.time && datos.estado == 'pendiente';
+    }
+
+    function invitacionCanjeada(uid, correo) {
+      let ruta = /databases/$(database)/documents/invitaciones_usuarios/$(correo);
+      let antes = get(ruta).data;
+      let despues = getAfter(ruta).data;
+      let perfil = request.resource.data;
+      return antes.estado == 'pendiente'
+        && despues.estado == 'aceptada' && despues.aceptadaPorUid == uid
+        && despues.aceptadaEn == request.time
+        && perfil.nombre == antes.nombre && perfil.rol == antes.rol
+        && perfil.correoContacto == perfil.correo;
+    }
+
+    function vinculaPerfilNuevo() {
+      let ruta = /databases/$(database)/documents/usuarios/$(request.auth.uid);
+      let perfil = getAfter(ruta).data;
+      return !exists(ruta) && perfil.creadoEn == request.time
+        && perfil.rol == resource.data.rol
+        && perfil.nombre == resource.data.nombre
+        && perfil.correo == request.auth.token.email;
+    }
+
+    match /invitaciones_usuarios/{correo} {
+      allow get: if tieneRol('admin') || correoVerificado(correo);
+      allow list: if tieneRol('admin');
+      allow create: if tieneRol('admin') && invitacionValida(correo);
+      allow update: if correoVerificado(correo) && resource.data.estado == 'pendiente'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(
+          ['estado', 'aceptadaPorUid', 'aceptadaEn'])
+        && request.resource.data.estado == 'aceptada'
+        && request.resource.data.aceptadaPorUid == request.auth.uid
+        && request.resource.data.aceptadaEn == request.time
+        && vinculaPerfilNuevo();
+    }
+
+    function perfilValido() {
+      let datos = request.resource.data;
+      let campos = ['rol', 'nombre', 'correo', 'correoContacto', 'creadoEn', 'actualizadoEn'];
+      return datos.keys().hasAll(campos) && datos.keys().hasOnly(campos)
+        && datos.rol in ['admin', 'cliente', 'tecnico', 'empleado']
+        && datos.nombre is string && datos.nombre.size() <= 150
+        && datos.correo == request.auth.token.email
+        && datos.correoContacto is string
+        && datos.correoContacto.size() > 0 && datos.correoContacto.size() <= 254
+        && datos.creadoEn is timestamp
+        && datos.actualizadoEn == request.time;
+    }
+
+    function paqueteDisponible(id, nombre) {
+      let paquete = get(/databases/$(database)/documents/paquetes_internet/$(id)).data;
+      return paquete.activo == true && paquete.nombre == nombre;
+    }
+
+    function instalacionValida() {
+      let datos = request.resource.data;
+      let campos = [
+        'usuarioUid', 'paqueteId', 'paqueteNombre', 'domicilio', 'telefono',
+        'estado', 'creadaEn'
+      ];
+      return datos.keys().hasAll(campos) && datos.keys().hasOnly(campos)
+        && datos.usuarioUid == request.auth.uid
+        && datos.paqueteId is string && datos.paqueteId.matches('^[A-Za-z0-9_-]+$')
+        && textoValido(datos.paqueteNombre)
+        && datos.domicilio is string
+        && datos.domicilio.size() >= 5 && datos.domicilio.size() <= 300
+        && datos.telefono is string
+        && datos.telefono.size() >= 10 && datos.telefono.size() <= 25
+        && datos.estado == 'solicitada' && datos.creadaEn == request.time
+        && paqueteDisponible(datos.paqueteId, datos.paqueteNombre);
+    }
+
+    match /roles/{rolId} {
+      allow read: if tienePerfil();
+    }
+
+    match /usuarios/{uid} {
+      allow read: if esTitular(uid)
+        || (tieneRol('admin') && resource.data.rol in ['cliente', 'tecnico', 'empleado']);
+      allow get: if tieneRol('empleado') && resource.data.rol == 'cliente';
+      allow create: if esTitular(uid) && request.auth.token.email is string
+        && correoVerificado(request.auth.token.email.lower()) && perfilValido()
+        && request.resource.data.creadoEn == request.time
+        && invitacionCanjeada(uid, request.auth.token.email.lower());
+      allow update: if esTitular(uid) && perfilValido()
+        && request.resource.data.rol == resource.data.rol
+        && request.resource.data.creadoEn == resource.data.get('creadoEn', request.time);
+    }
+
+    function camposPaquete() {
+      return ['nombre', 'descripcion', 'bajadaMbps', 'subidaMbps',
+        'precioMensualCentavos', 'costoInstalacionCentavos', 'activo'];
+    }
+
+    function velocidadValida(valor) {
+      return valor is int && valor > 0 && valor <= 1000000;
+    }
+
+    function importeValido(valor) {
+      return valor is int && valor >= 0 && valor <= 999999999;
+    }
+
+    function datosPaqueteValidos() {
+      let datos = request.resource.data;
+      return datos.keys().hasAll(camposPaquete())
+        && textoValido(datos.nombre) && datos.nombre.size() <= 120
+        && textoValido(datos.descripcion) && datos.descripcion.size() <= 1000
+        && velocidadValida(datos.bajadaMbps) && velocidadValida(datos.subidaMbps)
+        && importeValido(datos.precioMensualCentavos)
+        && importeValido(datos.costoInstalacionCentavos)
+        && datos.activo is bool;
+    }
+
+    match /paquetes_internet/{paqueteId} {
+      allow read: if tieneRol('admin') || (tienePerfil() && resource.data.activo == true);
+      allow create: if tieneRol('admin') && datosPaqueteValidos()
+        && request.resource.data.keys().hasOnly(camposPaquete());
+      allow update: if tieneRol('admin') && datosPaqueteValidos()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(camposPaquete());
+    }
+
+    function puedeAtenderInstalaciones() {
+      return tieneRol('admin') || tieneRol('empleado');
+    }
+
+    function gestionInstalacionValida() {
+      let antes = resource.data;
+      let despues = request.resource.data;
+      let cambios = despues.diff(antes).affectedKeys();
+      return cambios.hasOnly(['estado', 'programadaPara', 'gestionadaPorUid', 'actualizadaEn'])
+        && despues.gestionadaPorUid == request.auth.uid
+        && despues.actualizadaEn == request.time
+        && (
+          (antes.estado in ['solicitada', 'programada'] && despues.estado == 'programada'
+            && despues.programadaPara is timestamp && despues.programadaPara > request.time)
+          || (!cambios.hasAny(['programadaPara']) && (
+            antes.estado in ['solicitada', 'programada'] && despues.estado == 'cancelada'
+          ))
+        );
+    }
+
+    function cierreInstalacionValido(instalacionId) {
+      let antes = resource.data;
+      let despues = request.resource.data;
+      return despues.diff(antes).affectedKeys().hasOnly(
+          ['estado', 'servicioId', 'gestionadaPorUid', 'actualizadaEn'])
+        && antes.get('servicioId', null) == null
+        && (antes.estado == 'programada'
+          || (antes.estado == 'completada' && tieneRol('admin')))
+        && despues.estado == 'completada'
+        && despues.gestionadaPorUid == request.auth.uid
+        && despues.actualizadaEn == request.time
+        && idValido(despues.servicioId)
+        && servicioVinculado(instalacionId, despues);
+    }
+
+    function servicioVinculado(instalacionId, instalacion) {
+      let servicio = getAfter(
+        /databases/$(database)/documents/servicios/$(instalacion.servicioId)).data;
+      return servicio.instalacionId == instalacionId
+        && coincideConInstalacion(servicio, instalacion);
+    }
+
+    function coincideConInstalacion(servicio, instalacion) {
+      return servicio.estado == 'activo'
+        && servicio.clienteUid == instalacion.usuarioUid
+        && servicio.paqueteId == instalacion.paqueteId
+        && servicio.domicilio == instalacion.domicilio;
+    }
+
+    match /instalaciones/{instalacionId} {
+      allow read: if puedeAtenderInstalaciones()
+        || (tienePerfil() && resource.data.usuarioUid == request.auth.uid);
+      allow create: if tieneRol('cliente') && instalacionValida();
+      allow update: if puedeAtenderInstalaciones()
+        && (gestionInstalacionValida() || cierreInstalacionValido(instalacionId));
+    }
+
+    function clienteCoincide(uid, nombre) {
+      let cliente = get(/databases/$(database)/documents/usuarios/$(uid)).data;
+      return cliente.rol == 'cliente' && cliente.nombre == nombre;
+    }
+
+    function asignacionTecnicaValida(tecnicos) {
+      return tecnicos is list && (tecnicos.size() == 0
+        || (tecnicos.size() == 1 && idValido(tecnicos[0])
+          && rolDe(tecnicos[0]) == 'tecnico'));
+    }
+
+    function servicioValido() {
+      let datos = request.resource.data;
+      let campos = [
+        'clienteUid', 'clienteNombre', 'paqueteId', 'paqueteNombre',
+        'domicilio', 'estado', 'tecnicosAsignados', 'activadoEn'
+      ];
+      return datos.keys().hasAll(campos) && datos.keys().hasOnly(campos)
+        && idValido(datos.clienteUid) && textoValido(datos.clienteNombre)
+        && idValido(datos.paqueteId) && textoValido(datos.paqueteNombre)
+        && datos.domicilio is string
+        && datos.domicilio.size() >= 5 && datos.domicilio.size() <= 300
+        && datos.estado == 'activo' && datos.activadoEn == request.time
+        && clienteCoincide(datos.clienteUid, datos.clienteNombre)
+        && paqueteDisponible(datos.paqueteId, datos.paqueteNombre)
+        && asignacionTecnicaValida(datos.tecnicosAsignados);
+    }
+
+    function instalacionCerradaEnOperacion(servicioId, servicio) {
+      let ruta = /databases/$(database)/documents/instalaciones/$(servicio.instalacionId);
+      let antes = get(ruta).data;
+      let despues = getAfter(ruta).data;
+      return antes.get('servicioId', null) == null
+        && despues.servicioId == servicioId
+        && despues.estado == 'completada'
+        && despues.actualizadaEn == request.time
+        && despues.gestionadaPorUid == request.auth.uid
+        && coincideConInstalacion(servicio, antes);
+    }
+
+    function servicioDeInstalacionValido(servicioId) {
+      let datos = request.resource.data;
+      let campos = [
+        'clienteUid', 'clienteNombre', 'paqueteId', 'paqueteNombre', 'domicilio',
+        'estado', 'tecnicosAsignados', 'activadoEn', 'instalacionId'
+      ];
+      return datos.keys().hasAll(campos) && datos.keys().hasOnly(campos)
+        && idValido(datos.instalacionId) && datos.instalacionId == servicioId
+        && idValido(datos.clienteUid) && textoValido(datos.clienteNombre)
+        && clienteCoincide(datos.clienteUid, datos.clienteNombre)
+        && datos.activadoEn == request.time
+        && datos.tecnicosAsignados == []
+        && instalacionCerradaEnOperacion(servicioId, datos)
+        && datos.paqueteNombre ==
+          get(/databases/$(database)/documents/instalaciones/$(servicioId)).data.paqueteNombre;
+    }
+
+    match /servicios/{servicioId} {
+      allow read: if tieneRol('admin')
+        || (tienePerfil() && resource.data.clienteUid == request.auth.uid)
+        || tecnicoAsignado(resource.data);
+      allow create: if (tieneRol('admin') && servicioValido())
+        || (puedeAtenderInstalaciones() && servicioDeInstalacionValido(servicioId));
+      allow update: if tieneRol('admin')
+        && resource.data.get('instalacionId', null) == null
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['instalacionId'])
+        && idValido(request.resource.data.instalacionId)
+        && instalacionCerradaEnOperacion(servicioId, request.resource.data);
+    }
+
+    function tecnicoAutor(datos) {
+      return tieneRol('tecnico') && datos.creadoPorUid == request.auth.uid;
+    }
+
+    match /usuarios/{uid}/tickets/{ticketId} {
+      allow read: if (esTitular(uid) && tienePerfil())
+        || tieneRol('admin') || tecnicoAutor(resource.data);
+      allow create: if autenticado() && ticketValido(ticketId, uid);
+      allow update: if (
+          tieneRol('admin') || (tecnicoAutor(resource.data)
+            && tecnicoAsignado(servicioDe(resource.data.servicioId)))
+        )
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['estado'])
+        && estadoValido(request.resource.data.estado);
+    }
+  }
+}

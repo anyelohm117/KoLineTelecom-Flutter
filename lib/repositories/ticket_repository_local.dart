@@ -81,6 +81,12 @@ class TicketRepositoryLocal implements TicketRepository {
       categoria: actual.categoria,
       estado: nuevoEstado,
       fechaCreacion: actual.fechaCreacion,
+      clienteUid: actual.clienteUid,
+      servicioId: actual.servicioId,
+      paqueteId: actual.paqueteId,
+      paqueteNombre: actual.paqueteNombre,
+      creadoPorUid: actual.creadoPorUid,
+      creadoPorRol: actual.creadoPorRol,
     );
   }
 }

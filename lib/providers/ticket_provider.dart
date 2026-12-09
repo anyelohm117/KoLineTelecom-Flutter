@@ -13,6 +13,7 @@ class TicketProvider extends ChangeNotifier {
   List<Ticket> _tickets = [];
   bool _cargando = false;
   String? _error;
+  bool _descartado = false;
 
   // Constructor
   TicketProvider({
@@ -38,7 +39,7 @@ class TicketProvider extends ChangeNotifier {
       _error = 'Error al cargar los tickets: $e';
     } finally {
       _cargando = false;
-      notifyListeners();
+      if (!_descartado) notifyListeners();
     }
   }
 
@@ -66,7 +67,7 @@ class TicketProvider extends ChangeNotifier {
       return false;
     } finally {
       _cargando = false;
-      notifyListeners();
+      if (!_descartado) notifyListeners();
     }
   }
 
@@ -97,7 +98,13 @@ class TicketProvider extends ChangeNotifier {
       return false;
     } finally {
       _cargando = false;
-      notifyListeners();
+      if (!_descartado) notifyListeners();
     }
+  }
+
+  @override
+  void dispose() {
+    _descartado = true;
+    super.dispose();
   }
 }
