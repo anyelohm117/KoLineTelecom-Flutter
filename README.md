@@ -98,7 +98,7 @@ usa los tickets vinculados al servicio a partir de este flujo.
 | `servicios/{id}` | `clienteUid`, `clienteNombre`, `paqueteId`, `paqueteNombre`, `domicilio`, `estado`, `tecnicosAsignados` y `activadoEn`. |
 | `usuarios/{uid}/tickets/{id}` | `folio`, `cliente`, `clienteUid`, `servicioId`, `paqueteId`, `paqueteNombre`, `creadoPorUid`, `creadoPorRol`, `asunto`, `descripcion`, `categoria`, `estado` y `fechaCreacion`. |
 | `paquetes_internet/{id}` | `nombre`, `descripcion`, `bajadaMbps`, `subidaMbps`, `precioMensualCentavos`, `costoInstalacionCentavos` y `activo`. |
-| `instalaciones/{id}` | `usuarioUid`, `paqueteId`, `paqueteNombre`, `domicilio`, `telefono`, `estado` y `creadaEn`. |
+| `instalaciones/{id}` | Solicitud con `usuarioUid`, `paqueteId`, `paqueteNombre`, `domicilio`, `telefono`, `estado` y `creadaEn`. La atención añade `gestionadaPorUid`, `actualizadaEn` y `programadaPara` cuando hay cita. |
 
 Los nuevos perfiles reciben `cliente`. Una cuenta con permisos de
 administración en Firebase puede cambiar el rol de un perfil desde la consola.
@@ -112,10 +112,13 @@ guiones o guiones bajos, velocidades enteras expresadas en Mbps, importes
 enteros en centavos de MXN y `activo` de tipo booleano. Actívalo cuando el
 precio, las velocidades y el costo estén confirmados.
 
-Para probar instalaciones, solicita una desde la cuenta cliente con datos de
-prueba y verifica que otra cuenta cliente no pueda consultarla. Una solicitud
-de instalación y la activación del servicio son operaciones separadas. El
-administrador activa el servicio desde el panel una vez confirmada la instalación.
+Para probar instalaciones, solicita una desde la cuenta cliente. Desde una
+cuenta con rol `admin` o `empleado`, abre **Solicitudes de instalación** en
+el panel. Programa una cita, reprograma si cambia la fecha y luego completa
+o cancela la solicitud. El cliente puede ver el estado y la cita en
+**Paquetes e instalaciones → Mis instalaciones**. Esta bandeja actualiza el
+estado de la solicitud; la activación del servicio contratado continúa en
+**Asignar paquete a cliente**.
 
 ## Prueba con Firestore en Firebase Spark
 

@@ -64,19 +64,68 @@ class PaqueteInternet {
   }
 }
 
-class Instalacion {
-  const Instalacion(this.paquete, this.estado, this.creadaEn);
+enum EstadoInstalacion {
+  solicitada('Solicitada'),
+  programada('Programada'),
+  completada('Completada'),
+  cancelada('Cancelada');
 
+  const EstadoInstalacion(this.etiqueta);
+
+  final String etiqueta;
+
+  bool get puedeProgramarse => this == solicitada || this == programada;
+}
+
+class Instalacion {
+  const Instalacion({
+    required this.id,
+    required this.paquete,
+    required this.domicilio,
+    required this.telefono,
+    required this.estado,
+    this.creadaEn,
+    this.programadaPara,
+    this.actualizadaEn,
+  });
+
+  final String id;
   final String paquete;
-  final String estado;
+  final String domicilio;
+  final String telefono;
+  final EstadoInstalacion? estado;
   final DateTime? creadaEn;
+  final DateTime? programadaPara;
+  final Timestamp? actualizadaEn;
+
+  String get etiquetaEstado => estado?.etiqueta ?? 'Estado por confirmar';
+
+  factory Instalacion.desdeDocumento(
+    QueryDocumentSnapshot<Map<String, dynamic>> documento,
+  ) {
+    final datos = documento.data();
+    return Instalacion(
+      id: documento.id,
+      paquete: datos['paqueteNombre'] as String,
+      domicilio: datos['domicilio'] as String? ?? 'Domicilio por confirmar',
+      telefono: datos['telefono'] as String? ?? 'Teléfono por confirmar',
+      estado: EstadoInstalacion.values
+          .where((estado) => estado.name == datos['estado'])
+          .firstOrNull,
+      creadaEn: (datos['creadaEn'] as Timestamp?)?.toDate(),
+      programadaPara: (datos['programadaPara'] as Timestamp?)?.toDate(),
+      actualizadaEn: datos['actualizadaEn'] as Timestamp?,
+    );
+  }
 }
 
 class ServiciosRepository {
   ServiciosRepository(FirebaseFirestore firestore, this.uid)
-    : _paquetes = firestore.collection('paquetes_internet'),
+    : _firestore = firestore,
+      _paquetes = firestore.collection('paquetes_internet'),
       _instalaciones = firestore.collection('instalaciones');
 
+  final FirebaseFirestore _firestore;
   final String uid;
   final CollectionReference<Map<String, dynamic>> _paquetes;
   final CollectionReference<Map<String, dynamic>> _instalaciones;
@@ -101,23 +150,52 @@ class ServiciosRepository {
   }
 
   Stream<List<Instalacion>> observarInstalaciones() {
-    return _instalaciones.where('usuarioUid', isEqualTo: uid).snapshots().map((
-      query,
-    ) {
-      final solicitudes = query.docs.map((documento) {
-        final datos = documento.data();
-        return Instalacion(
-          datos['paqueteNombre'] as String,
-          datos['estado'] as String,
-          (datos['creadaEn'] as Timestamp?)?.toDate(),
-        );
-      }).toList();
+    return _observarSolicitudes(
+      _instalaciones.where('usuarioUid', isEqualTo: uid),
+    );
+  }
+
+  Stream<List<Instalacion>> observarBandeja() =>
+      _observarSolicitudes(_instalaciones);
+
+  Stream<List<Instalacion>> _observarSolicitudes(
+    Query<Map<String, dynamic>> consulta,
+  ) {
+    return consulta.snapshots().map((resultado) {
+      final solicitudes = resultado.docs
+          .map(Instalacion.desdeDocumento)
+          .toList();
       solicitudes.sort(
         (a, b) => (b.creadaEn?.millisecondsSinceEpoch ?? 0).compareTo(
           a.creadaEn?.millisecondsSinceEpoch ?? 0,
         ),
       );
       return solicitudes;
+    });
+  }
+
+  Future<void> atender(
+    Instalacion solicitud,
+    EstadoInstalacion estado, {
+    DateTime? programadaPara,
+  }) {
+    final documento = _instalaciones.doc(solicitud.id);
+    return _firestore.runTransaction((transaccion) async {
+      final datos = (await transaccion.get(documento)).data();
+      if (datos == null ||
+          datos['estado'] != solicitud.estado?.name ||
+          datos['actualizadaEn'] != solicitud.actualizadaEn) {
+        throw StateError(
+          'La solicitud cambió. Revisa su estado e inténtalo de nuevo.',
+        );
+      }
+      transaccion.update(documento, {
+        'estado': estado.name,
+        if (programadaPara != null)
+          'programadaPara': Timestamp.fromDate(programadaPara),
+        'gestionadaPorUid': uid,
+        'actualizadaEn': FieldValue.serverTimestamp(),
+      });
     });
   }
 

@@ -8,5 +8,7 @@ enum RolUsuario {
 
   final String etiqueta;
 
+  bool get puedeAtenderInstalaciones => this == admin || this == empleado;
+
   bool get puedeReportar => this == admin || this == tecnico;
 }

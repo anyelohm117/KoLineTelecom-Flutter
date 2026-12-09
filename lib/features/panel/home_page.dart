@@ -13,6 +13,7 @@ import '../administracion/usuarios_admin_page.dart';
 import '../perfil/perfil_controller.dart';
 import '../perfil/perfil_screen.dart';
 import '../servicios/asignar_servicio_page.dart';
+import '../servicios/bandeja_instalaciones_page.dart';
 import '../tickets/reportes_page.dart';
 import '../servicios/servicios_page.dart';
 
@@ -398,6 +399,15 @@ class _HomePageState extends State<HomePage> {
                     icon: const Icon(Icons.wifi),
                     label: Text(widget.rol == RolUsuario.cliente ? 'Paquetes e instalaciones' : 'Paquetes de internet'),
                   ),
+                  if (widget.rol.puedeAtenderInstalaciones)
+                    OutlinedButton.icon(
+                      onPressed: () => go(
+                        context,
+                        BandejaInstalacionesPage(uid: widget.uid),
+                      ),
+                      icon: const Icon(Icons.event_note_outlined),
+                      label: const Text('Solicitudes de instalación'),
+                    ),
                   if (widget.rol.puedeReportar)
                     OutlinedButton.icon(
                       onPressed: () => go(

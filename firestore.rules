@@ -212,9 +212,32 @@ service cloud.firestore {
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(camposPaquete());
     }
 
+    function puedeAtenderInstalaciones() {
+      return tieneRol('admin') || tieneRol('empleado');
+    }
+
+    function gestionInstalacionValida() {
+      let antes = resource.data;
+      let despues = request.resource.data;
+      let cambios = despues.diff(antes).affectedKeys();
+      return cambios.hasOnly(['estado', 'programadaPara', 'gestionadaPorUid', 'actualizadaEn'])
+        && despues.gestionadaPorUid == request.auth.uid
+        && despues.actualizadaEn == request.time
+        && (
+          (antes.estado in ['solicitada', 'programada'] && despues.estado == 'programada'
+            && despues.programadaPara is timestamp && despues.programadaPara > request.time)
+          || (!cambios.hasAny(['programadaPara']) && (
+            (antes.estado == 'programada' && despues.estado == 'completada')
+            || (antes.estado in ['solicitada', 'programada'] && despues.estado == 'cancelada')
+          ))
+        );
+    }
+
     match /instalaciones/{instalacionId} {
-      allow read: if tienePerfil() && resource.data.usuarioUid == request.auth.uid;
+      allow read: if puedeAtenderInstalaciones()
+        || (tienePerfil() && resource.data.usuarioUid == request.auth.uid);
       allow create: if tieneRol('cliente') && instalacionValida();
+      allow update: if puedeAtenderInstalaciones() && gestionInstalacionValida();
     }
 
     function clienteCoincide(uid, nombre) {

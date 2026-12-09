@@ -163,13 +163,15 @@ class _ServiciosPageState extends State<ServiciosPage> {
                         Card(
                           child: ListTile(
                             title: Text(instalacion.paquete),
-                            subtitle: Text(switch (instalacion.estado) {
-                              'solicitada' => 'Solicitada',
-                              'programada' => 'Programada',
-                              'completada' => 'Completada',
-                              'cancelada' => 'Cancelada',
-                              _ => 'Estado pendiente de confirmar',
-                            }),
+                            subtitle: Text(
+                              instalacion.programadaPara != null &&
+                                      instalacion.estado ==
+                                          EstadoInstalacion.programada
+                                  ? '${instalacion.etiquetaEstado} · '
+                                        '${MaterialLocalizations.of(context).formatShortDate(instalacion.programadaPara!)} '
+                                        '${TimeOfDay.fromDateTime(instalacion.programadaPara!).format(context)}'
+                                  : instalacion.etiquetaEstado,
+                            ),
                           ),
                         ),
                     ],
