@@ -47,6 +47,12 @@ service cloud.firestore {
         && puedeReportar(servicio);
     }
 
+    function contenidoTicketValido(datos) {
+      return textoValido(datos.asunto) && datos.asunto.size() <= 150
+        && textoValido(datos.descripcion) && datos.descripcion.size() <= 2000
+        && datos.categoria in ['sinServicio', 'lentitud', 'otro'];
+    }
+
     function ticketValido(ticketId, uid) {
       let datos = request.resource.data;
       let campos = [
@@ -60,9 +66,7 @@ service cloud.firestore {
         && datos.creadoPorUid == request.auth.uid
         && datos.creadoPorRol in ['admin', 'tecnico']
         && tieneRol(datos.creadoPorRol)
-        && textoValido(datos.asunto) && datos.asunto.size() <= 150
-        && textoValido(datos.descripcion) && datos.descripcion.size() <= 2000
-        && datos.categoria in ['sinServicio', 'lentitud', 'otro']
+        && contenidoTicketValido(datos)
         && datos.estado == 'abierto' && datos.fechaCreacion == request.time
         && coincideServicio(datos, uid);
     }
@@ -425,6 +429,11 @@ service cloud.firestore {
       allow read: if (esTitular(uid) && tienePerfil())
         || tieneRol('admin') || tecnicoAutor(resource.data);
       allow create: if autenticado() && ticketValido(ticketId, uid);
+      allow update: if tieneRol('admin')
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['asunto', 'descripcion', 'categoria'])
+        && contenidoTicketValido(request.resource.data);
+      allow delete: if tieneRol('admin');
       allow update: if (
           tieneRol('admin') || (tecnicoAutor(resource.data)
             && tecnicoAsignado(servicioDe(resource.data.servicioId)))

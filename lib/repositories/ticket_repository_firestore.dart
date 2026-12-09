@@ -9,10 +9,8 @@ class TicketRepositoryFirestore implements TicketRepository {
     required String uid,
     this.creadoPorUid,
     this.servicioId,
-  }) : _tickets = firestore
-           .collection('usuarios')
-           .doc(uid)
-           .collection('tickets');
+  }) : _tickets =
+            firestore.collection('usuarios').doc(uid).collection('tickets');
 
   final String? creadoPorUid;
   final String? servicioId;
@@ -24,33 +22,29 @@ class TicketRepositoryFirestore implements TicketRepository {
         ? _tickets.where('creadoPorUid', isEqualTo: creadoPorUid)
         : _tickets;
     final resultado = await query.get();
-    final tickets = resultado.docs
-        .where((documento) {
-          return servicioId == null ||
-              documento.data()['servicioId'] == servicioId;
-        })
-        .map((documento) {
-          final datos = documento.data();
-          return Ticket(
-            id: documento.id,
-            folio: datos['folio'] as String,
-            cliente: datos['cliente'] as String,
-            asunto: datos['asunto'] as String,
-            descripcion: datos['descripcion'] as String,
-            categoria: CategoriaTicket.values.byName(
-              datos['categoria'] as String,
-            ),
-            estado: EstadoTicket.values.byName(datos['estado'] as String),
-            fechaCreacion: (datos['fechaCreacion'] as Timestamp).toDate(),
-            clienteUid: datos['clienteUid'] as String?,
-            servicioId: datos['servicioId'] as String?,
-            paqueteId: datos['paqueteId'] as String?,
-            paqueteNombre: datos['paqueteNombre'] as String?,
-            creadoPorUid: datos['creadoPorUid'] as String?,
-            creadoPorRol: datos['creadoPorRol'] as String?,
-          );
-        })
-        .toList();
+    final tickets = resultado.docs.where((documento) {
+      return servicioId == null || documento.data()['servicioId'] == servicioId;
+    }).map((documento) {
+      final datos = documento.data();
+      return Ticket(
+        id: documento.id,
+        folio: datos['folio'] as String,
+        cliente: datos['cliente'] as String,
+        asunto: datos['asunto'] as String,
+        descripcion: datos['descripcion'] as String,
+        categoria: CategoriaTicket.values.byName(
+          datos['categoria'] as String,
+        ),
+        estado: EstadoTicket.values.byName(datos['estado'] as String),
+        fechaCreacion: (datos['fechaCreacion'] as Timestamp).toDate(),
+        clienteUid: datos['clienteUid'] as String?,
+        servicioId: datos['servicioId'] as String?,
+        paqueteId: datos['paqueteId'] as String?,
+        paqueteNombre: datos['paqueteNombre'] as String?,
+        creadoPorUid: datos['creadoPorUid'] as String?,
+        creadoPorRol: datos['creadoPorRol'] as String?,
+      );
+    }).toList();
     tickets.sort((a, b) => b.fechaCreacion.compareTo(a.fechaCreacion));
     return tickets;
   }
@@ -92,5 +86,26 @@ class TicketRepositoryFirestore implements TicketRepository {
   @override
   Future<void> cambiarEstado(String id, EstadoTicket nuevoEstado) {
     return _tickets.doc(id).update({'estado': nuevoEstado.name});
+  }
+
+  @override
+  Future<void> editar(
+    String id, {
+    required String asunto,
+    required String descripcion,
+    required CategoriaTicket categoria,
+  }) {
+    validarEdicionTicket(id, asunto, descripcion);
+    return _tickets.doc(id).update({
+      'asunto': asunto.trim(),
+      'descripcion': descripcion.trim(),
+      'categoria': categoria.name,
+    });
+  }
+
+  @override
+  Future<void> eliminar(String id) {
+    validarIdTicket(id);
+    return _tickets.doc(id).delete();
   }
 }

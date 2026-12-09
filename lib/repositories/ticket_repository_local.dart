@@ -1,4 +1,3 @@
-
 import '../models/ticket.dart';
 import 'ticket_repository.dart';
 
@@ -68,25 +67,30 @@ class TicketRepositoryLocal implements TicketRepository {
       );
     }
 
-    // Obtener los datos actuales del ticket
-    final actual = _tickets[indice];
+    _tickets[indice] = _tickets[indice].copyWith(estado: nuevoEstado);
+  }
 
-    // Reemplazar el ticket con el nuevo estado
-    _tickets[indice] = Ticket(
-      id: actual.id,
-      folio: actual.folio,
-      cliente: actual.cliente,
-      asunto: actual.asunto,
-      descripcion: actual.descripcion,
-      categoria: actual.categoria,
-      estado: nuevoEstado,
-      fechaCreacion: actual.fechaCreacion,
-      clienteUid: actual.clienteUid,
-      servicioId: actual.servicioId,
-      paqueteId: actual.paqueteId,
-      paqueteNombre: actual.paqueteNombre,
-      creadoPorUid: actual.creadoPorUid,
-      creadoPorRol: actual.creadoPorRol,
+  @override
+  Future<void> editar(
+    String id, {
+    required String asunto,
+    required String descripcion,
+    required CategoriaTicket categoria,
+  }) async {
+    validarEdicionTicket(id, asunto, descripcion);
+    final indice = _tickets.indexWhere((ticket) => ticket.id == id);
+    if (indice == -1) throw ArgumentError('No se encontró el ticket.');
+
+    _tickets[indice] = _tickets[indice].copyWith(
+      asunto: asunto.trim(),
+      descripcion: descripcion.trim(),
+      categoria: categoria,
     );
+  }
+
+  @override
+  Future<void> eliminar(String id) async {
+    validarIdTicket(id);
+    _tickets.removeWhere((ticket) => ticket.id == id);
   }
 }
