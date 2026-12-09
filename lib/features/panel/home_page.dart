@@ -8,6 +8,7 @@ import '../../core/widgets/backdrop.dart';
 import '../../models/rol_usuario.dart';
 import '../../providers/ticket_provider.dart';
 import '../acceso/password_page.dart';
+import '../administracion/usuarios_admin_page.dart';
 import '../perfil/perfil_controller.dart';
 import '../perfil/perfil_screen.dart';
 import '../servicios/asignar_servicio_page.dart';
@@ -45,6 +46,10 @@ class _HomePageState extends State<HomePage> {
     (Icons.receipt_long_outlined, 'Tickets'),
     (Icons.settings_outlined, 'Configuración'),
   ];
+
+  String _etiquetaMenu(int i) {
+    return i == 1 && widget.rol == RolUsuario.admin ? 'Administración' : items[i].$2;
+  }
 
   void _abrirPerfil() {
     Navigator.of(context).push<void>(
@@ -157,7 +162,7 @@ class _HomePageState extends State<HomePage> {
                             selected: selected == i,
                             selectedColor: cyan,
                             leading: Icon(items[i].$1),
-                            title: Text(items[i].$2),
+                            title: Text(_etiquetaMenu(i)),
                             onTap: () => setState(() => selected = i),
                           ),
                       ],
@@ -192,10 +197,10 @@ class _HomePageState extends State<HomePage> {
                 setState(() => selected = valor);
               },
               destinations: [
-                for (final item in items)
+                for (var i = 0; i < items.length; i++)
                   NavigationDestination(
-                    icon: Icon(item.$1),
-                    label: item.$2,
+                    icon: Icon(items[i].$1),
+                    label: _etiquetaMenu(i),
                   ),
               ],
             )
@@ -273,6 +278,20 @@ class _HomePageState extends State<HomePage> {
     }
 
     if (selected == 1) {
+      if (widget.rol == RolUsuario.admin) {
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const _Heading('Administración', 'Cuentas de clientes y empleados'),
+            const SizedBox(height: 12),
+            FilledButton.icon(
+              onPressed: () => go(context, const UsuariosAdminPage()),
+              icon: const Icon(Icons.people_outline),
+              label: const Text('Usuarios'),
+            ),
+          ],
+        );
+      }
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -360,7 +379,7 @@ class _HomePageState extends State<HomePage> {
                   OutlinedButton.icon(
                     onPressed: () => setState(() => selected = 1),
                     icon: const Icon(Icons.people_outline),
-                    label: const Text('Ver mi cuenta'),
+                    label: Text(widget.rol == RolUsuario.admin ? 'Administración' : 'Ver mi cuenta'),
                   ),
                   OutlinedButton.icon(
                     onPressed: () => setState(() => selected = 2),

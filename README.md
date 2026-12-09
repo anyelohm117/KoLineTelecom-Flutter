@@ -71,7 +71,7 @@ y añade el bloque de tickets antes de publicar.
    nombre guardado en **Mi perfil**.
    Con una cuenta autorizada en Firebase Console, asigna `rol: admin` y
    `rol: tecnico` a las cuentas de personal. Conserva `cliente` en la cuenta
-   del titular. El alta de la cuenta se hace con el registro existente de Auth.
+   del titular. El alta también está disponible desde el panel administrativo.
 2. Con un paquete activo, entra como administrador y abre **Asignar paquete a
    cliente**. Selecciona a un cliente, el paquete y el técnico, escribe el
    domicilio y activa el servicio.
@@ -114,6 +114,32 @@ Para probar instalaciones, solicita una desde la cuenta cliente con datos de
 prueba y verifica que otra cuenta cliente no pueda consultarla. Una solicitud
 de instalación y la activación del servicio son operaciones separadas. El
 administrador activa el servicio desde el panel una vez confirmada la instalación.
+
+## Alta de usuarios desde Administración
+
+El panel **Administración → Usuarios → Nuevo usuario** permite crear clientes
+y empleados. La función `crearUsuario` verifica el rol del administrador
+en Firestore, crea la cuenta en Authentication y guarda el perfil en
+`usuarios/{uid}`. La app solicita un correo para definir la contraseña.
+Si falla el envío, se puede reintentar desde el formulario sin repetir el alta.
+
+Para el despliegue necesitas Firebase CLI, Node.js 22 y un proyecto en el
+plan Blaze. Desde la raíz del repositorio:
+
+```powershell
+npm --prefix functions ci
+firebase deploy --only "functions:crearUsuario,firestore:rules" --project kolinetelecom
+```
+
+En Firebase Authentication debe estar habilitado el acceso por correo y
+contraseña. Inicia sesión con una cuenta que ya tenga `rol: admin` en su
+perfil. Crea un cliente y un empleado con correos de prueba, define las
+contraseñas mediante los enlaces y confirma que cada cuenta ve su rol.
+Verifica que el cliente nuevo aparezca en **Asignar paquete a cliente**.
+
+La función conserva el UID reservado cuando se reintenta un alta y rechaza
+cuentas con correo previo ajenas a esa alta. Los registros de alta quedan
+en `altas_usuarios`, accesible desde el backend o la consola de Firebase.
 
 ## Colaboración
 
