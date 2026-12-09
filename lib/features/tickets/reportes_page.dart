@@ -1,7 +1,7 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/firebase/koline_firebase.dart';
 import '../../models/rol_usuario.dart';
 import '../../providers/ticket_provider.dart';
 import '../../repositories/ticket_repository_firestore.dart';
@@ -44,7 +44,7 @@ class _ReportesPageState extends State<ReportesPage> {
   }
 
   void _cargarServicios() {
-    _servicios = ServiciosContratadosRepository(FirebaseFirestore.instance)
+    _servicios = ServiciosContratadosRepository(KoLineFirebase.firestore)
         .observar(widget.uid, widget.rol);
   }
 
@@ -54,7 +54,7 @@ class _ReportesPageState extends State<ReportesPage> {
         builder: (_) => ChangeNotifierProvider(
           create: (_) => TicketProvider(
             repository: TicketRepositoryFirestore(
-              firestore: FirebaseFirestore.instance,
+              firestore: KoLineFirebase.firestore,
               uid: servicio.clienteUid,
               servicioId: servicio.id,
               creadoPorUid: widget.rol == RolUsuario.tecnico

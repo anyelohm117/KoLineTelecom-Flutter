@@ -117,6 +117,34 @@ prueba y verifica que otra cuenta cliente no pueda consultarla. Una solicitud
 de instalación y la activación del servicio son operaciones separadas. El
 administrador activa el servicio desde el panel una vez confirmada la instalación.
 
+## Demostración local con correos ficticios
+
+Instala Firebase CLI, Node.js y Java para ejecutar los emuladores. Abre
+PowerShell en la raíz del proyecto y deja este comando ejecutándose:
+
+```powershell
+firebase emulators:start --only auth,firestore --project demo-koline
+```
+
+En otra terminal, prepara dos cuentas de personal y un paquete ficticio, y
+ejecuta Flutter en modo demo:
+
+```powershell
+node tool/preparar_demo.mjs
+flutter pub get
+flutter run -d edge --dart-define=KOLINE_DEMO=true
+```
+
+Entra como `admin@koline.example` con la contraseña que imprime el script.
+Desde **Administración → Usuarios → Nuevo usuario**, invita un correo ficticio
+como `cliente@koline.example`. Cierra sesión y regístrate con ese correo y
+una contraseña de tu elección. Abre el enlace de verificación que aparece
+en la terminal de los emuladores y pulsa **Ya verifiqué mi correo** en la app.
+
+La banda **DEMO LOCAL** identifica la sesión de prueba. El proyecto local
+`demo-koline` y sus cuentas son independientes de `kolinetelecom`. Las
+compilaciones de lanzamiento usan la configuración real.
+
 ## Invitaciones desde Administración en Spark
 
 1. Publica `firestore.rules` en el proyecto `kolinetelecom`. Conserva las

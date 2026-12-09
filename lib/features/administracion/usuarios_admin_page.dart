@@ -1,7 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
+import '../../core/firebase/koline_firebase.dart';
 import '../../models/rol_usuario.dart';
 import '../acceso/invitaciones_repository.dart';
 
@@ -13,11 +13,11 @@ class UsuariosAdminPage extends StatefulWidget {
 }
 
 class _UsuariosAdminPageState extends State<UsuariosAdminPage> {
-  late final _usuarios = FirebaseFirestore.instance
+  late final _usuarios = KoLineFirebase.firestore
       .collection('usuarios')
       .where('rol', whereIn: ['cliente', 'empleado'])
       .snapshots();
-  late final _invitaciones = InvitacionesRepository(FirebaseFirestore.instance)
+  late final _invitaciones = InvitacionesRepository(KoLineFirebase.firestore)
       .observar();
 
   Future<void> _nuevoUsuario() async {
@@ -142,7 +142,7 @@ class _NuevoUsuarioPageState extends State<_NuevoUsuarioPage> {
   final _formulario = GlobalKey<FormState>();
   final _nombre = TextEditingController();
   final _correo = TextEditingController();
-  late final _repositorio = InvitacionesRepository(FirebaseFirestore.instance);
+  late final _repositorio = InvitacionesRepository(KoLineFirebase.firestore);
   RolUsuario _rol = RolUsuario.cliente;
   bool _ocupado = false;
   String? _error;
@@ -156,7 +156,7 @@ class _NuevoUsuarioPageState extends State<_NuevoUsuarioPage> {
 
   Future<void> _guardar() async {
     if (_ocupado || !_formulario.currentState!.validate()) return;
-    final sesion = FirebaseAuth.instance.currentUser;
+    final sesion = KoLineFirebase.auth.currentUser;
     if (sesion == null) return;
 
     setState(() {

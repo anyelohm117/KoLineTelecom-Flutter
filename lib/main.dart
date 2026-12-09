@@ -1,9 +1,9 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import 'core/firebase/koline_firebase.dart';
 import 'core/theme/app_theme.dart';
 import 'features/acceso/acceso_invitado.dart';
 import 'features/acceso/login_page.dart';
@@ -11,14 +11,13 @@ import 'features/panel/home_page.dart';
 import 'features/perfil/data/perfil_repository_firestore.dart';
 import 'features/perfil/data/perfil_repository_local.dart';
 import 'features/perfil/perfil_controller.dart';
-import 'firebase_options.dart';
 import 'models/rol_usuario.dart';
 import 'providers/ticket_provider.dart';
 import 'repositories/ticket_repository_firestore.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+  await KoLineFirebase.inicializar();
   runApp(const KoLineApp());
 }
 
@@ -30,7 +29,7 @@ class KoLineApp extends StatefulWidget {
 }
 
 class _KoLineAppState extends State<KoLineApp> {
-  final _sesion = FirebaseAuth.instance.userChanges();
+  final _sesion = KoLineFirebase.auth.userChanges();
 
   @override
   Widget build(BuildContext context) {
@@ -47,7 +46,7 @@ class _KoLineAppState extends State<KoLineApp> {
               ChangeNotifierProvider<TicketProvider>(
                 create: (_) => TicketProvider(
                   repository: TicketRepositoryFirestore(
-                    firestore: FirebaseFirestore.instance,
+                    firestore: KoLineFirebase.firestore,
                     uid: usuario.uid,
                   ),
                 )..cargar(),
@@ -57,16 +56,23 @@ class _KoLineAppState extends State<KoLineApp> {
                 repository: usuario == null
                     ? PerfilRepositoryLocal()
                     : PerfilRepositoryFirestore(
-                        firestore: FirebaseFirestore.instance,
+                        firestore: KoLineFirebase.firestore,
                         usuario: usuario,
                       ),
               )..cargar(),
             ),
           ],
           child: MaterialApp(
-            title: 'KoLine Telecom',
+            title: KoLineFirebase.esDemo ? 'KoLine Telecom · Demo local' : 'KoLine Telecom',
             debugShowCheckedModeBanner: false,
             theme: appTheme,
+            builder: KoLineFirebase.esDemo
+                ? (context, child) => Banner(
+                    message: 'DEMO LOCAL',
+                    location: BannerLocation.topEnd,
+                    child: child!,
+                  )
+                : null,
             home: snapshot.hasError
                 ? const Scaffold(
                     body: Center(
@@ -100,7 +106,7 @@ class PanelAutenticado extends StatefulWidget {
 }
 
 class _PanelAutenticadoState extends State<PanelAutenticado> {
-  late final _perfil = FirebaseFirestore.instance
+  late final _perfil = KoLineFirebase.firestore
       .collection('usuarios')
       .doc(widget.user.uid)
       .snapshots();
@@ -121,7 +127,7 @@ class _PanelAutenticadoState extends State<PanelAutenticado> {
           rol: rol,
           nombreCuenta: widget.user.displayName,
           correoCuenta: widget.user.email,
-          onCerrarSesion: FirebaseAuth.instance.signOut,
+          onCerrarSesion: KoLineFirebase.auth.signOut,
         );
       },
     );

@@ -1,8 +1,8 @@
 import 'dart:async';
 
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 
+import '../../core/firebase/koline_firebase.dart';
 import '../../models/rol_usuario.dart';
 import 'servicios_contratados_repository.dart';
 import 'servicios_repository.dart';
@@ -24,7 +24,7 @@ class _AsignarServicioPageState extends State<AsignarServicioPage> {
   final _formulario = GlobalKey<FormState>();
   final _domicilio = TextEditingController();
   late final _repositorio = ServiciosContratadosRepository(
-    FirebaseFirestore.instance,
+    KoLineFirebase.firestore,
   );
   late Future<_Opciones> _opciones = _cargar();
   PerfilOperativo? _cliente;
@@ -36,7 +36,7 @@ class _AsignarServicioPageState extends State<AsignarServicioPage> {
     final clientes = _repositorio.perfiles(RolUsuario.cliente);
     final tecnicos = _repositorio.perfiles(RolUsuario.tecnico);
     final paquetes = ServiciosRepository.observarCatalogo(
-      FirebaseFirestore.instance.collection('paquetes_internet'),
+      KoLineFirebase.firestore.collection('paquetes_internet'),
     ).first;
     final (listaClientes, listaTecnicos, listaPaquetes) = await (
       clientes,

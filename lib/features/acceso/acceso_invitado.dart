@@ -1,7 +1,7 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
+import '../../core/firebase/koline_firebase.dart';
 import '../../core/widgets/auth_shell.dart';
 import 'invitaciones_repository.dart';
 
@@ -16,7 +16,7 @@ class AccesoInvitado extends StatefulWidget {
 }
 
 class _AccesoInvitadoState extends State<AccesoInvitado> {
-  late final _repositorio = InvitacionesRepository(FirebaseFirestore.instance);
+  late final _repositorio = InvitacionesRepository(KoLineFirebase.firestore);
   late Future<EstadoAccesoInvitado> _estado = _repositorio.comprobar(
     widget.usuario,
   );
@@ -26,7 +26,7 @@ class _AccesoInvitadoState extends State<AccesoInvitado> {
     setState(() {
       _estado = () async {
         await widget.usuario.reload();
-        final actual = FirebaseAuth.instance.currentUser;
+        final actual = KoLineFirebase.auth.currentUser;
         if (actual == null || actual.uid != widget.usuario.uid) {
           throw StateError('La sesión cambió.');
         }
@@ -79,6 +79,15 @@ class _AccesoInvitadoState extends State<AccesoInvitado> {
                         '${widget.usuario.email}. Pide al administrador que invite ese correo.',
               textAlign: TextAlign.center,
             ),
+            if (KoLineFirebase.esDemo && verificar)
+              const Padding(
+                padding: EdgeInsets.only(top: 10),
+                child: Text(
+                  'Abre el enlace de verificación que aparece en la terminal '
+                  'del emulador de Firebase.',
+                  textAlign: TextAlign.center,
+                ),
+              ),
             const SizedBox(height: 16),
             FilledButton(
               onPressed: _comprobar,
@@ -92,7 +101,7 @@ class _AccesoInvitadoState extends State<AccesoInvitado> {
                 child: const Text('Reenviar correo de verificación'),
               ),
             TextButton(
-              onPressed: FirebaseAuth.instance.signOut,
+              onPressed: KoLineFirebase.auth.signOut,
               child: const Text('Cerrar sesión'),
             ),
           ],

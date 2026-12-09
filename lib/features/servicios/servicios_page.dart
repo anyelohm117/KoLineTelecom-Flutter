@@ -1,6 +1,6 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 
+import '../../core/firebase/koline_firebase.dart';
 import '../../core/widgets/backdrop.dart';
 import 'servicios_repository.dart';
 
@@ -14,7 +14,7 @@ class ServiciosPage extends StatefulWidget {
 }
 
 class _ServiciosPageState extends State<ServiciosPage> {
-  late final _repo = ServiciosRepository(FirebaseFirestore.instance, widget.uid);
+  late final _repo = ServiciosRepository(KoLineFirebase.firestore, widget.uid);
   late final _paquetes = _repo.observarPaquetes();
   late final _instalaciones = _repo.observarInstalaciones();
 

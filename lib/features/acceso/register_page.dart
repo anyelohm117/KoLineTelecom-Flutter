@@ -1,6 +1,7 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
+import '../../core/firebase/koline_firebase.dart';
 import '../../core/widgets/auth_shell.dart';
 import '../../core/widgets/accent_button.dart';
 
@@ -39,7 +40,7 @@ class _RegisterPageState extends State<RegisterPage> {
     FocusScope.of(context).unfocus();
     setState(() => _enviando = true);
     try {
-      final credencial = await FirebaseAuth.instance
+      final credencial = await KoLineFirebase.auth
           .createUserWithEmailAndPassword(email: correo, password: contrasena);
       try {
         await credencial.user?.sendEmailVerification();

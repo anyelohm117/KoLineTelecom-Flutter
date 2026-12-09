@@ -1,6 +1,7 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
+import '../../core/firebase/koline_firebase.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/navigation/app_navigation.dart';
 import '../../core/widgets/auth_shell.dart';
@@ -33,7 +34,7 @@ class _LoginPageState extends State<LoginPage> {
     FocusScope.of(context).unfocus();
     setState(() => _enviando = true);
     try {
-      await FirebaseAuth.instance.signInWithEmailAndPassword(
+      await KoLineFirebase.auth.signInWithEmailAndPassword(
         email: email.text.trim(),
         password: password.text,
       );

@@ -1,7 +1,7 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/firebase/koline_firebase.dart';
 import '../../models/ticket.dart';
 import '../../models/rol_usuario.dart';
 import '../servicios/servicios_contratados_repository.dart';
@@ -26,7 +26,7 @@ class TicketFormPage extends StatefulWidget {
 class _TicketFormPageState extends State<TicketFormPage> {
   final _formKey = GlobalKey<FormState>();
 
-  late final _id = FirebaseFirestore.instance
+  late final _id = KoLineFirebase.firestore
       .collection('usuarios')
       .doc(widget.servicio.clienteUid)
       .collection('tickets')
