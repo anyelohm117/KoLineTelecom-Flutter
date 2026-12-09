@@ -16,6 +16,14 @@ flutter:
   uses-material-design: true
   assets:
     - assets/paquetes/
+  fonts:
+    - family: Open Sans
+      fonts:
+        - asset: assets/fonts/OpenSans-Regular.ttf
+        - asset: assets/fonts/OpenSans-Semibold.ttf
+          weight: 600
+        - asset: assets/fonts/OpenSans-Bold.ttf
+          weight: 700
 dev_dependencies:
   flutter_test:
     sdk: flutter

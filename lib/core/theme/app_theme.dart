@@ -1,49 +1,92 @@
-
 import 'package:flutter/material.dart';
+
 import 'app_colors.dart';
 
-// Tema principal de la aplicación
-final ThemeData appTheme = ThemeData(
-  useMaterial3: true,
-  brightness: Brightness.dark,
-  scaffoldBackgroundColor: navy,
+const appOutline = Color(0xFF334B67);
+const appMuted = Color(0xFFAEC1D6);
 
-  // Esquema de colores
-  colorScheme: ColorScheme.fromSeed(
+final ThemeData appTheme = _buildTheme();
+
+ThemeData _buildTheme() {
+  final colors = ColorScheme.fromSeed(
     seedColor: cyan,
     brightness: Brightness.dark,
-  ),
+  ).copyWith(
+    primary: cyan,
+    onPrimary: navy,
+    surface: panel,
+    surfaceContainer: panel,
+    surfaceContainerHigh: field,
+    onSurface: const Color(0xFFF0F5FA),
+    onSurfaceVariant: appMuted,
+    outline: appOutline,
+    outlineVariant: appOutline,
+  );
+  final base = ThemeData(
+    useMaterial3: true,
+    colorScheme: colors,
+    fontFamily: 'Open Sans',
+    scaffoldBackgroundColor: const Color(0xFF081425),
+  );
+  final text = base.textTheme;
+  final buttonShape = RoundedRectangleBorder(
+    borderRadius: BorderRadius.circular(12),
+  );
+  const buttonSize = Size(0, 48);
+  const buttonPadding = EdgeInsets.symmetric(horizontal: 16, vertical: 12);
 
-  // Estilo de los campos de entrada
-  inputDecorationTheme: InputDecorationTheme(
-    filled: true,
-    fillColor: field,
-
-    // Borde predeterminado
-    border: OutlineInputBorder(
+  OutlineInputBorder inputBorder(Color color, [double width = 1]) {
+    return OutlineInputBorder(
       borderRadius: BorderRadius.circular(12),
+      borderSide: BorderSide(color: color, width: width),
+    );
+  }
+
+  return base.copyWith(
+    textTheme: text.copyWith(
+      headlineMedium: text.headlineMedium?.copyWith(
+        fontWeight: FontWeight.w700,
+        letterSpacing: -.6,
+      ),
+      headlineSmall: text.headlineSmall?.copyWith(fontWeight: FontWeight.w700),
+      titleLarge: text.titleLarge?.copyWith(fontWeight: FontWeight.w700),
+      titleMedium: text.titleMedium?.copyWith(fontWeight: FontWeight.w600),
+      labelLarge: text.labelLarge?.copyWith(fontWeight: FontWeight.w700),
+      bodyMedium: text.bodyMedium?.copyWith(height: 1.45),
     ),
-
-    // Borde cuando el campo está inactivo
-    enabledBorder: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(12),
-      borderSide: const BorderSide(
-        color: Colors.white24,
+    appBarTheme: AppBarTheme(
+      backgroundColor: panel,
+      foregroundColor: colors.onSurface,
+      surfaceTintColor: Colors.transparent,
+      titleTextStyle: text.titleLarge?.copyWith(
+        color: colors.onSurface,
+        fontWeight: FontWeight.w700,
       ),
     ),
-
-    // Borde cuando el campo está seleccionado
-    focusedBorder: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(12),
-      borderSide: const BorderSide(
-        color: cyan,
+    filledButtonTheme: FilledButtonThemeData(
+      style: FilledButton.styleFrom(
+        minimumSize: buttonSize,
+        padding: buttonPadding,
+        shape: buttonShape,
       ),
     ),
-
-    // Espaciado interno
-    contentPadding: const EdgeInsets.symmetric(
-      horizontal: 18,
-      vertical: 17,
+    outlinedButtonTheme: OutlinedButtonThemeData(
+      style: OutlinedButton.styleFrom(
+        minimumSize: buttonSize,
+        padding: buttonPadding,
+        shape: buttonShape,
+        side: const BorderSide(color: appOutline),
+      ),
     ),
-  ),
-);
+    inputDecorationTheme: InputDecorationTheme(
+      filled: true,
+      fillColor: field,
+      border: inputBorder(appOutline),
+      enabledBorder: inputBorder(appOutline),
+      focusedBorder: inputBorder(cyan, 1.5),
+      errorBorder: inputBorder(colors.error),
+      focusedErrorBorder: inputBorder(colors.error, 1.5),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+    ),
+  );
+}

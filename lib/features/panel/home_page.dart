@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../core/firebase/koline_firebase.dart';
 import '../../core/navigation/app_navigation.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_theme.dart';
 import '../../core/widgets/accent_button.dart';
 import '../../core/widgets/backdrop.dart';
 import '../../models/rol_usuario.dart';
@@ -60,6 +61,7 @@ class _HomePageState extends State<HomePage> {
       .map((resultado) => resultado.size);
 
   static const _indiceClientes = 4;
+  static const _anchoMenuLateral = 820.0;
 
   static const _destinosBase = [
     (Icons.dashboard_outlined, 'Resumen'),
@@ -119,22 +121,40 @@ class _HomePageState extends State<HomePage> {
         ),
       if (esAdmin) (Icons.groups_outlined, 'Clientes'),
     ];
+    final ordenMenu = [0, 2, if (esAdmin) _indiceClientes, 1, 3];
+    final esMovil = MediaQuery.sizeOf(context).width < _anchoMenuLateral;
+    final mostrarEtiquetas = MediaQuery.textScalerOf(context).scale(11) <= 15;
+    final tema = Theme.of(context);
 
     return Scaffold(
       appBar: AppBar(
-        backgroundColor: panel,
         elevation: 0,
         shape: const Border(bottom: BorderSide(color: Colors.white12)),
-        title: const Text.rich(
-          TextSpan(
-            children: [
-              TextSpan(text: 'KoLine '),
-              TextSpan(
-                text: 'Telecom',
-                style: TextStyle(color: cyan),
+        title: Row(
+          children: [
+            Container(
+              width: 32,
+              height: 32,
+              decoration: BoxDecoration(
+                color: cyan.withValues(alpha: .12),
+                borderRadius: BorderRadius.circular(10),
               ),
-            ],
-          ),
+              child: const Icon(Icons.hub_outlined, size: 19, color: cyan),
+            ),
+            const SizedBox(width: 10),
+            const Flexible(
+              child: Text.rich(
+                TextSpan(
+                  children: [
+                    TextSpan(text: 'KoLine '),
+                    TextSpan(text: 'Telecom', style: TextStyle(color: cyan)),
+                  ],
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          ],
         ),
         actions: [
           PopupMenuButton<String>(
@@ -168,9 +188,9 @@ class _HomePageState extends State<HomePage> {
         builder: (context, size) {
           return Row(
             children: [
-              if (size.maxWidth > 750)
+              if (!esMovil)
                 SizedBox(
-                  width: 230,
+                  width: 216,
                   child: Material(
                     color: panel,
                     shape: const Border(
@@ -189,7 +209,7 @@ class _HomePageState extends State<HomePage> {
                             ),
                           ),
                         ),
-                        for (var i = 0; i < destinos.length; i++)
+                        for (final i in ordenMenu)
                           Padding(
                             padding: const EdgeInsets.only(bottom: 4),
                             child: ListTile(
@@ -200,7 +220,14 @@ class _HomePageState extends State<HomePage> {
                               selectedColor: cyan,
                               selectedTileColor: cyan.withValues(alpha: .10),
                               leading: Icon(destinos[i].$1, size: 22),
-                              title: Text(destinos[i].$2),
+                              title: Text(
+                                destinos[i].$2,
+                                style: TextStyle(
+                                  fontWeight: selected == i
+                                      ? FontWeight.w700
+                                      : FontWeight.w600,
+                                ),
+                              ),
                               onTap: () => setState(() => selected = i),
                             ),
                           ),
@@ -220,7 +247,7 @@ class _HomePageState extends State<HomePage> {
                           )
                         : SingleChildScrollView(
                             padding: EdgeInsets.all(
-                              size.maxWidth > 750 ? 32 : 16,
+                              esMovil ? 16 : 32,
                             ),
                             child: Align(
                               alignment: Alignment.topCenter,
@@ -245,23 +272,48 @@ class _HomePageState extends State<HomePage> {
           );
         },
       ),
-      bottomNavigationBar: MediaQuery.sizeOf(context).width <= 750
-          ? NavigationBar(
-              backgroundColor: panel,
-              indicatorColor: cyan.withValues(alpha: .16),
-              labelBehavior:
-                  NavigationDestinationLabelBehavior.onlyShowSelected,
-              selectedIndex: selected,
-              onDestinationSelected: (valor) {
-                setState(() => selected = valor);
-              },
-              destinations: [
-                for (var i = 0; i < destinos.length; i++)
-                  NavigationDestination(
-                    icon: Icon(destinos[i].$1),
-                    label: destinos[i].$2,
+      bottomNavigationBar: esMovil
+          ? NavigationBarTheme(
+              data: NavigationBarThemeData(
+                labelTextStyle: WidgetStateProperty.resolveWith(
+                  (states) => tema.textTheme.labelSmall?.copyWith(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    color:
+                        states.contains(WidgetState.selected) ? cyan : appMuted,
                   ),
-              ],
+                ),
+                iconTheme: WidgetStateProperty.resolveWith(
+                  (states) => IconThemeData(
+                    size: 22,
+                    color:
+                        states.contains(WidgetState.selected) ? cyan : appMuted,
+                  ),
+                ),
+              ),
+              child: NavigationBar(
+                height: 68,
+                backgroundColor: panel,
+                indicatorColor: cyan.withValues(alpha: .14),
+                labelBehavior: mostrarEtiquetas
+                    ? NavigationDestinationLabelBehavior.alwaysShow
+                    : NavigationDestinationLabelBehavior.onlyShowSelected,
+                selectedIndex: ordenMenu.indexOf(selected),
+                onDestinationSelected: (index) =>
+                    setState(() => selected = ordenMenu[index]),
+                destinations: [
+                  for (final i in ordenMenu)
+                    NavigationDestination(
+                      icon: Icon(destinos[i].$1),
+                      tooltip: destinos[i].$2,
+                      label: switch (i) {
+                        1 when esAdmin => 'Gestión',
+                        3 => 'Ajustes',
+                        _ => destinos[i].$2,
+                      },
+                    ),
+                ],
+              ),
             )
           : null,
     );
@@ -371,17 +423,17 @@ class _HomePageState extends State<HomePage> {
       value: estadoTickets.cargando
           ? 'Cargando…'
           : estadoTickets.error != null
-          ? 'Error'
-          : estadoTickets.tickets.length.toString(),
+              ? 'Error'
+              : estadoTickets.tickets.length.toString(),
     );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _Heading(
-          nombre == null ? 'Bienvenido a KoLine' : 'Hola, $nombre',
-          widget.rol.etiqueta,
+        _ResumenHeader(
+          titulo: nombre == null ? 'Bienvenido a KoLine' : 'Hola, $nombre',
+          rol: widget.rol.etiqueta,
         ),
-        const SizedBox(height: 26),
+        const SizedBox(height: 16),
         if (widget.rol == RolUsuario.admin)
           StreamBuilder<List<ServicioContratado>>(
             stream: _serviciosActivos,
@@ -389,8 +441,7 @@ class _HomePageState extends State<HomePage> {
               final servicios = snapshot.data;
               final clientes = servicios?.map((s) => s.clienteUid).toSet();
               final estado = snapshot.hasError ? 'Error' : 'Cargando…';
-              return _PanelTiles(
-                minWidth: 200,
+              return _MetricGroup(
                 children: [
                   _Metric(
                     icon: Icons.people_outline,
@@ -429,19 +480,22 @@ class _HomePageState extends State<HomePage> {
                 style: Theme.of(context).textTheme.titleLarge,
               ),
               const SizedBox(height: 16),
+              if (widget.rol.puedeReportar) ...[
+                _QuickAction(
+                  onPressed: () => go(
+                    context,
+                    ReportesPage(uid: widget.uid, rol: widget.rol),
+                  ),
+                  icon: Icons.add,
+                  label: 'Nuevo reporte',
+                  primary: true,
+                ),
+                const SizedBox(height: 10),
+              ],
               _PanelTiles(
-                minWidth: 240,
+                minWidth: 234,
+                maxColumns: 2,
                 children: [
-                  if (widget.rol.puedeReportar)
-                    _QuickAction(
-                      onPressed: () => go(
-                        context,
-                        ReportesPage(uid: widget.uid, rol: widget.rol),
-                      ),
-                      icon: Icons.add,
-                      label: 'Nuevo reporte',
-                      primary: true,
-                    ),
                   _QuickAction(
                     onPressed: () => setState(() => selected = 2),
                     icon: Icons.receipt_long,
@@ -671,6 +725,38 @@ class _AccesoAdmin extends StatelessWidget {
   }
 }
 
+class _ResumenHeader extends StatelessWidget {
+  const _ResumenHeader({required this.titulo, required this.rol});
+
+  final String titulo;
+  final String rol;
+
+  @override
+  Widget build(BuildContext context) {
+    final texto = Theme.of(context).textTheme;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          colors: [Color(0xFF10384D), panel],
+        ),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: appOutline),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(rol, style: texto.labelLarge?.copyWith(color: cyan)),
+            const SizedBox(height: 5),
+            Text(titulo, style: texto.headlineMedium),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _PanelTiles extends StatelessWidget {
   const _PanelTiles({
     required this.minWidth,
@@ -689,11 +775,11 @@ class _PanelTiles extends StatelessWidget {
       builder: (context, constraints) {
         final width = constraints.maxWidth;
         final columns = ((width + gap) / (minWidth + gap)).floor().clamp(
-          1,
-          maxColumns,
-        );
-        final tileWidth = ((width - gap * (columns - 1)) / columns)
-            .floorToDouble();
+              1,
+              maxColumns,
+            );
+        final tileWidth =
+            ((width - gap * (columns - 1)) / columns).floorToDouble();
         return Wrap(
           spacing: gap,
           runSpacing: gap,
@@ -723,9 +809,6 @@ class _QuickAction extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     const padding = EdgeInsets.symmetric(horizontal: 14, vertical: 12);
-    final shape = RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(12),
-    );
     final child = Row(
       children: [
         ExcludeSemantics(
@@ -744,7 +827,6 @@ class _QuickAction extends StatelessWidget {
           foregroundColor: navy,
           minimumSize: const Size(0, 56),
           padding: padding,
-          shape: shape,
         ),
         child: child,
       );
@@ -757,8 +839,6 @@ class _QuickAction extends StatelessWidget {
         foregroundColor: Colors.white,
         minimumSize: const Size(0, 56),
         padding: padding,
-        side: const BorderSide(color: Colors.white24),
-        shape: shape,
       ),
       child: child,
     );
@@ -778,10 +858,10 @@ class _Heading extends StatelessWidget {
       children: [
         Text(
           title,
-          style: const TextStyle(fontSize: 25, fontWeight: FontWeight.w800),
+          style: Theme.of(context).textTheme.headlineSmall,
         ),
         const SizedBox(height: 5),
-        Text(subtitle, style: const TextStyle(color: Colors.white60)),
+        Text(subtitle, style: const TextStyle(color: appMuted)),
       ],
     );
   }
@@ -790,18 +870,52 @@ class _Heading extends StatelessWidget {
 class _Card extends StatelessWidget {
   final Widget child;
 
-  const _Card({required this.child});
+  const _Card({required this.child, this.padding = 18});
+
+  final double padding;
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.all(22),
+      padding: EdgeInsets.all(padding),
       decoration: BoxDecoration(
-        color: panel.withValues(alpha: .92),
+        color: panel,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: Colors.white12),
+        border: Border.all(color: appOutline),
       ),
       child: Material(type: MaterialType.transparency, child: child),
+    );
+  }
+}
+
+class _MetricGroup extends StatelessWidget {
+  const _MetricGroup({required this.children});
+
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    const gap = 10.0;
+    final minTileWidth = MediaQuery.textScalerOf(context).scale(98);
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final horizontal =
+            constraints.maxWidth >= minTileWidth * children.length + gap * 2;
+        if (!horizontal) {
+          return Column(
+            spacing: gap,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: children,
+          );
+        }
+        return IntrinsicHeight(
+          child: Row(
+            spacing: gap,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [for (final child in children) Expanded(child: child)],
+          ),
+        );
+      },
     );
   }
 }
@@ -817,31 +931,20 @@ class _Metric extends StatelessWidget {
   Widget build(BuildContext context) {
     final typography = Theme.of(context).textTheme;
     return _Card(
+      padding: 12,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          DecoratedBox(
-            decoration: BoxDecoration(
-              color: cyan.withValues(alpha: .10),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Padding(
-              padding: const EdgeInsets.all(10),
-              child: Icon(icon, color: cyan, size: 24),
-            ),
-          ),
-          const SizedBox(height: 14),
-          Text(
-            title,
-            style: typography.titleSmall?.copyWith(color: Colors.white70),
-          ),
-          const SizedBox(height: 4),
+          Icon(icon, color: cyan, size: 21),
+          const SizedBox(height: 6),
           Text(
             value,
-            style: typography.headlineMedium?.copyWith(
-              fontWeight: FontWeight.w800,
-            ),
+            style: value == 'Cargando…' || value == 'Error'
+                ? typography.labelLarge
+                : typography.headlineSmall,
           ),
+          const SizedBox(height: 3),
+          Text(title, style: typography.labelMedium?.copyWith(color: appMuted)),
         ],
       ),
     );

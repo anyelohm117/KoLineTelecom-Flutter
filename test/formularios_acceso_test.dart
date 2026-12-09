@@ -6,7 +6,7 @@ import 'package:koline_telecom/features/acceso/register_page.dart';
 void main() {
   testWidgets('El registro rechaza campos vacíos', (tester) async {
     await tester.pumpWidget(const MaterialApp(home: RegisterPage()));
-    final boton = find.text('REGISTRARME');
+    final boton = find.text('Registrarme');
     await tester.ensureVisible(boton);
     await tester.tap(boton);
     await tester.pumpAndSettle();
@@ -16,7 +16,7 @@ void main() {
 
   testWidgets('El acceso exige correo y contraseña', (tester) async {
     await tester.pumpWidget(const MaterialApp(home: LoginPage()));
-    final boton = find.text('INICIAR SESIÓN →');
+    final boton = find.text('Iniciar sesión →');
     await tester.ensureVisible(boton);
     await tester.tap(boton);
     await tester.pumpAndSettle();
