@@ -66,11 +66,47 @@ class _UsuariosAdminPageState extends State<UsuariosAdminPage> {
   }
 }
 
+class ClientesAdminSection extends StatefulWidget {
+  const ClientesAdminSection({super.key});
+
+  @override
+  State<ClientesAdminSection> createState() => _ClientesAdminSectionState();
+}
+
+class _ClientesAdminSectionState extends State<ClientesAdminSection> {
+  late final _clientes = KoLineFirebase.firestore
+      .collection('usuarios')
+      .where('rol', isEqualTo: RolUsuario.cliente.name)
+      .snapshots();
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(25, 25, 25, 0),
+          child: Text(
+            'Clientes',
+            style: Theme.of(context).textTheme.headlineSmall,
+          ),
+        ),
+        Expanded(child: _ListaUsuarios(stream: _clientes, soloClientes: true)),
+      ],
+    );
+  }
+}
+
 class _ListaUsuarios extends StatelessWidget {
-  const _ListaUsuarios({required this.stream, this.invitaciones = false});
+  const _ListaUsuarios({
+    required this.stream,
+    this.invitaciones = false,
+    this.soloClientes = false,
+  });
 
   final Stream<QuerySnapshot<Map<String, dynamic>>> stream;
   final bool invitaciones;
+  final bool soloClientes;
 
   @override
   Widget build(BuildContext context) {
@@ -97,7 +133,11 @@ class _ListaUsuarios extends StatelessWidget {
             if (documentos.isEmpty)
               ListTile(
                 title: Text(
-                  invitaciones ? 'Aún no hay invitaciones.' : 'Aún no hay clientes, técnicos o empleados registrados.',
+                  invitaciones
+                      ? 'Aún no hay invitaciones.'
+                      : soloClientes
+                      ? 'Aún no hay clientes registrados.'
+                      : 'Aún no hay clientes, técnicos o empleados registrados.',
                 ),
               ),
             for (final documento in documentos)
@@ -129,11 +169,13 @@ class _ListaUsuarios extends StatelessWidget {
                         ),
                       )
                     : null,
-                trailing: Text(switch (documento.data()['rol']) {
-                  'tecnico' => 'Técnico',
-                  'empleado' => 'Empleado',
-                  _ => 'Cliente',
-                }),
+                trailing: soloClientes
+                    ? const Icon(Icons.chevron_right)
+                    : Text(switch (documento.data()['rol']) {
+                        'tecnico' => 'Técnico',
+                        'empleado' => 'Empleado',
+                        _ => 'Cliente',
+                      }),
               ),
           ],
         );

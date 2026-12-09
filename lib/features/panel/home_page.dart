@@ -47,15 +47,21 @@ class _HomePageState extends State<HomePage> {
     KoLineFirebase.firestore,
   ).observarActivos();
 
-  final items = const [
+  static const _indiceClientes = 4;
+
+  static const _destinosBase = [
     (Icons.dashboard_outlined, 'Resumen'),
     (Icons.people_alt_outlined, 'Mi cuenta'),
     (Icons.receipt_long_outlined, 'Tickets'),
     (Icons.settings_outlined, 'Configuración'),
   ];
 
-  String _etiquetaMenu(int i) {
-    return i == 1 && widget.rol == RolUsuario.admin ? 'Administración' : items[i].$2;
+  @override
+  void didUpdateWidget(covariant HomePage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.rol != RolUsuario.admin && selected == _indiceClientes) {
+      selected = 0;
+    }
   }
 
   void _abrirPerfil() {
@@ -92,6 +98,15 @@ class _HomePageState extends State<HomePage> {
   Widget build(BuildContext context) {
     final perfil = context.watch<PerfilController>().perfil;
     final estadoTickets = context.watch<TicketProvider>();
+    final esAdmin = widget.rol == RolUsuario.admin;
+    final destinos = [
+      for (var i = 0; i < _destinosBase.length; i++)
+        (
+          _destinosBase[i].$1,
+          esAdmin && i == 1 ? 'Administración' : _destinosBase[i].$2,
+        ),
+      if (esAdmin) (Icons.groups_outlined, 'Clientes'),
+    ];
 
     return Scaffold(
       appBar: AppBar(
@@ -125,18 +140,12 @@ class _HomePageState extends State<HomePage> {
               }
             },
             itemBuilder: (_) => [
-              const PopupMenuItem(
-                value: 'perfil',
-                child: Text('Mi perfil'),
-              ),
+              const PopupMenuItem(value: 'perfil', child: Text('Mi perfil')),
               const PopupMenuItem(
                 value: 'clave',
                 child: Text('Cambiar contraseña'),
               ),
-              const PopupMenuItem(
-                value: 'salir',
-                child: Text('Cerrar sesión'),
-              ),
+              const PopupMenuItem(value: 'salir', child: Text('Cerrar sesión')),
             ],
           ),
         ],
@@ -164,12 +173,12 @@ class _HomePageState extends State<HomePage> {
                           ),
                         ),
                         const SizedBox(height: 22),
-                        for (var i = 0; i < items.length; i++)
+                        for (var i = 0; i < destinos.length; i++)
                           ListTile(
                             selected: selected == i,
                             selectedColor: cyan,
-                            leading: Icon(items[i].$1),
-                            title: Text(_etiquetaMenu(i)),
+                            leading: Icon(destinos[i].$1),
+                            title: Text(destinos[i].$2),
                             onTap: () => setState(() => selected = i),
                           ),
                       ],
@@ -178,19 +187,26 @@ class _HomePageState extends State<HomePage> {
                 ),
               Expanded(
                 child: Backdrop(
-                  child: SingleChildScrollView(
-                    padding: const EdgeInsets.all(25),
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 1100),
-                      child: _content(
-                        estadoTickets,
-                        (perfil?.nombre.isNotEmpty ?? false)
-                            ? perfil?.nombre
-                            : widget.nombreCuenta,
-                        perfil?.correo ?? widget.correoCuenta,
-                      ),
-                    ),
-                  ),
+                  child: esAdmin && selected == _indiceClientes
+                      ? Center(
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 1100),
+                            child: const ClientesAdminSection(),
+                          ),
+                        )
+                      : SingleChildScrollView(
+                          padding: const EdgeInsets.all(25),
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 1100),
+                            child: _content(
+                              estadoTickets,
+                              (perfil?.nombre.isNotEmpty ?? false)
+                                  ? perfil?.nombre
+                                  : widget.nombreCuenta,
+                              perfil?.correo ?? widget.correoCuenta,
+                            ),
+                          ),
+                        ),
                 ),
               ),
             ],
@@ -204,10 +220,10 @@ class _HomePageState extends State<HomePage> {
                 setState(() => selected = valor);
               },
               destinations: [
-                for (var i = 0; i < items.length; i++)
+                for (var i = 0; i < destinos.length; i++)
                   NavigationDestination(
-                    icon: Icon(items[i].$1),
-                    label: _etiquetaMenu(i),
+                    icon: Icon(destinos[i].$1),
+                    label: destinos[i].$2,
                   ),
               ],
             )
