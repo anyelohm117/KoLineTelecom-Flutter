@@ -111,6 +111,8 @@ class _HomePageState extends State<HomePage> {
     return Scaffold(
       appBar: AppBar(
         backgroundColor: panel,
+        elevation: 0,
+        shape: const Border(bottom: BorderSide(color: Colors.white12)),
         title: const Text.rich(
           TextSpan(
             children: [
@@ -159,54 +161,72 @@ class _HomePageState extends State<HomePage> {
                   width: 230,
                   child: Material(
                     color: panel,
+                    shape: const Border(
+                      right: BorderSide(color: Colors.white12),
+                    ),
                     child: ListView(
-                      padding: EdgeInsets.zero,
+                      padding: const EdgeInsets.fromLTRB(12, 24, 12, 16),
                       children: [
-                        const SizedBox(height: 25),
-                        Center(
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(12, 0, 12, 18),
                           child: Text(
-                            widget.rol.etiqueta.toUpperCase(),
+                            widget.rol.etiqueta,
                             style: const TextStyle(
-                              color: cyan,
-                              fontWeight: FontWeight.bold,
+                              color: Colors.white70,
+                              fontWeight: FontWeight.w600,
                             ),
                           ),
                         ),
-                        const SizedBox(height: 22),
                         for (var i = 0; i < destinos.length; i++)
-                          ListTile(
-                            selected: selected == i,
-                            selectedColor: cyan,
-                            leading: Icon(destinos[i].$1),
-                            title: Text(destinos[i].$2),
-                            onTap: () => setState(() => selected = i),
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 4),
+                            child: ListTile(
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              selected: selected == i,
+                              selectedColor: cyan,
+                              selectedTileColor: cyan.withValues(alpha: .10),
+                              leading: Icon(destinos[i].$1, size: 22),
+                              title: Text(destinos[i].$2),
+                              onTap: () => setState(() => selected = i),
+                            ),
                           ),
                       ],
                     ),
                   ),
                 ),
               Expanded(
-                child: Backdrop(
-                  child: esAdmin && selected == _indiceClientes
-                      ? Center(
-                          child: ConstrainedBox(
-                            constraints: const BoxConstraints(maxWidth: 1100),
-                            child: const ClientesAdminSection(),
-                          ),
-                        )
-                      : SingleChildScrollView(
-                          padding: const EdgeInsets.all(25),
-                          child: ConstrainedBox(
-                            constraints: const BoxConstraints(maxWidth: 1100),
-                            child: _content(
-                              estadoTickets,
-                              (perfil?.nombre.isNotEmpty ?? false)
-                                  ? perfil?.nombre
-                                  : widget.nombreCuenta,
-                              perfil?.correo ?? widget.correoCuenta,
+                child: SizedBox.expand(
+                  child: Backdrop(
+                    child: esAdmin && selected == _indiceClientes
+                        ? Center(
+                            child: ConstrainedBox(
+                              constraints: const BoxConstraints(maxWidth: 1100),
+                              child: const ClientesAdminSection(),
+                            ),
+                          )
+                        : SingleChildScrollView(
+                            padding: EdgeInsets.all(
+                              size.maxWidth > 750 ? 32 : 16,
+                            ),
+                            child: Align(
+                              alignment: Alignment.topCenter,
+                              child: ConstrainedBox(
+                                constraints: const BoxConstraints(
+                                  maxWidth: 1100,
+                                ),
+                                child: _content(
+                                  estadoTickets,
+                                  (perfil?.nombre.isNotEmpty ?? false)
+                                      ? perfil?.nombre
+                                      : widget.nombreCuenta,
+                                  perfil?.correo ?? widget.correoCuenta,
+                                ),
+                              ),
                             ),
                           ),
-                        ),
+                  ),
                 ),
               ),
             ],
@@ -215,6 +235,10 @@ class _HomePageState extends State<HomePage> {
       ),
       bottomNavigationBar: MediaQuery.sizeOf(context).width <= 750
           ? NavigationBar(
+              backgroundColor: panel,
+              indicatorColor: cyan.withValues(alpha: .16),
+              labelBehavior:
+                  NavigationDestinationLabelBehavior.onlyShowSelected,
               selectedIndex: selected,
               onDestinationSelected: (valor) {
                 setState(() => selected = valor);
@@ -241,10 +265,7 @@ class _HomePageState extends State<HomePage> {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const _Heading(
-            'Configuración',
-            'Tu perfil de KoLine',
-          ),
+          const _Heading('Configuración', 'Tu perfil de KoLine'),
           const SizedBox(height: 15),
           _Card(
             child: Column(
@@ -271,18 +292,12 @@ class _HomePageState extends State<HomePage> {
                   style: const TextStyle(color: Colors.white70),
                 ),
                 const SizedBox(height: 24),
-                AccentButton(
-                  label: 'Editar perfil',
-                  onPressed: _abrirPerfil,
-                ),
+                AccentButton(label: 'Editar perfil', onPressed: _abrirPerfil),
                 const SizedBox(height: 16),
                 const Text(
                   'Los datos se conservan durante esta sesión.',
                   textAlign: TextAlign.center,
-                  style: TextStyle(
-                    color: Colors.white54,
-                    fontSize: 12,
-                  ),
+                  style: TextStyle(color: Colors.white54, fontSize: 12),
                 ),
               ],
             ),
@@ -330,7 +345,9 @@ class _HomePageState extends State<HomePage> {
             child: ListTile(
               leading: const Icon(Icons.account_circle_outlined, color: cyan),
               title: Text(nombre ?? 'Mi perfil'),
-              subtitle: Text([widget.rol.etiqueta, if (correo != null) correo].join(' · ')),
+              subtitle: Text(
+                [widget.rol.etiqueta, if (correo != null) correo].join(' · '),
+              ),
               trailing: const Icon(Icons.chevron_right),
               onTap: _abrirPerfil,
             ),
@@ -346,18 +363,17 @@ class _HomePageState extends State<HomePage> {
       value: estadoTickets.cargando
           ? 'Cargando…'
           : estadoTickets.error != null
-              ? 'Error'
-              : estadoTickets.tickets.length.toString(),
+          ? 'Error'
+          : estadoTickets.tickets.length.toString(),
     );
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _Heading(
           nombre == null ? 'Bienvenido a KoLine' : 'Hola, $nombre',
-          'Panel · ${widget.rol.etiqueta}'
-          ' • KoLine Telecom',
+          widget.rol.etiqueta,
         ),
-        const SizedBox(height: 24),
+        const SizedBox(height: 26),
         if (widget.rol == RolUsuario.admin)
           StreamBuilder<List<ServicioContratado>>(
             stream: _serviciosActivos,
@@ -365,9 +381,8 @@ class _HomePageState extends State<HomePage> {
               final servicios = snapshot.data;
               final clientes = servicios?.map((s) => s.clienteUid).toSet();
               final estado = snapshot.hasError ? 'Error' : 'Cargando…';
-              return Wrap(
-                spacing: 16,
-                runSpacing: 16,
+              return _PanelTiles(
+                minWidth: 200,
                 children: [
                   _Metric(
                     icon: Icons.people_outline,
@@ -389,41 +404,43 @@ class _HomePageState extends State<HomePage> {
             },
           )
         else
-          tickets,
-        const SizedBox(height: 22),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 360),
+              child: tickets,
+            ),
+          ),
+        const SizedBox(height: 24),
         _Card(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
+              Text(
                 'Acciones rápidas',
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
-                ),
+                style: Theme.of(context).textTheme.titleLarge,
               ),
-              const SizedBox(height: 12),
-              Wrap(
-                spacing: 10,
-                runSpacing: 10,
+              const SizedBox(height: 16),
+              _PanelTiles(
+                minWidth: 240,
                 children: [
-                  OutlinedButton.icon(
-                    onPressed: () => setState(() => selected = 1),
-                    icon: const Icon(Icons.people_outline),
-                    label: Text(widget.rol == RolUsuario.admin ? 'Administración' : 'Ver mi cuenta'),
-                  ),
-                  OutlinedButton.icon(
+                  if (widget.rol.puedeReportar)
+                    _QuickAction(
+                      onPressed: () => go(
+                        context,
+                        ReportesPage(uid: widget.uid, rol: widget.rol),
+                      ),
+                      icon: Icons.add,
+                      label: 'Nuevo reporte',
+                      primary: true,
+                    ),
+                  _QuickAction(
                     onPressed: () => setState(() => selected = 2),
-                    icon: const Icon(Icons.receipt_long),
-                    label: const Text('Ver tickets'),
-                  ),
-                  OutlinedButton.icon(
-                    onPressed: () => go(context, ServiciosPage(uid: widget.uid, rol: widget.rol)),
-                    icon: const Icon(Icons.wifi),
-                    label: Text(widget.rol == RolUsuario.cliente ? 'Paquetes e instalaciones' : 'Paquetes de internet'),
+                    icon: Icons.receipt_long,
+                    label: 'Ver tickets',
                   ),
                   if (widget.rol.puedeAtenderInstalaciones)
-                    OutlinedButton.icon(
+                    _QuickAction(
                       onPressed: () => go(
                         context,
                         BandejaInstalacionesPage(
@@ -431,28 +448,36 @@ class _HomePageState extends State<HomePage> {
                           puedeRegularizar: widget.rol == RolUsuario.admin,
                         ),
                       ),
-                      icon: const Icon(Icons.event_note_outlined),
-                      label: const Text('Solicitudes de instalación'),
+                      icon: Icons.event_note_outlined,
+                      label: 'Solicitudes de instalación',
                     ),
-                  if (widget.rol.puedeReportar)
-                    OutlinedButton.icon(
-                      onPressed: () => go(
-                        context,
-                        ReportesPage(uid: widget.uid, rol: widget.rol),
-                      ),
-                      icon: const Icon(Icons.add),
-                      label: const Text('Nuevo reporte'),
+                  _QuickAction(
+                    onPressed: () => go(
+                      context,
+                      ServiciosPage(uid: widget.uid, rol: widget.rol),
                     ),
+                    icon: Icons.wifi,
+                    label: widget.rol == RolUsuario.cliente
+                        ? 'Paquetes e instalaciones'
+                        : 'Paquetes de internet',
+                  ),
                   if (widget.rol == RolUsuario.admin)
-                    OutlinedButton.icon(
+                    _QuickAction(
                       onPressed: () => go(context, const AsignarServicioPage()),
-                      icon: const Icon(Icons.person_add_alt_1),
-                      label: const Text('Asignar paquete a cliente'),
+                      icon: Icons.person_add_alt_1,
+                      label: 'Asignar paquete a cliente',
                     ),
-                  OutlinedButton.icon(
+                  _QuickAction(
+                    onPressed: () => setState(() => selected = 1),
+                    icon: Icons.people_outline,
+                    label: widget.rol == RolUsuario.admin
+                        ? 'Administración'
+                        : 'Ver mi cuenta',
+                  ),
+                  _QuickAction(
                     onPressed: _abrirPerfil,
-                    icon: const Icon(Icons.person_outline),
-                    label: const Text('Mi perfil'),
+                    icon: Icons.person_outline,
+                    label: 'Mi perfil',
                   ),
                 ],
               ),
@@ -460,6 +485,92 @@ class _HomePageState extends State<HomePage> {
           ),
         ),
       ],
+    );
+  }
+}
+
+class _PanelTiles extends StatelessWidget {
+  const _PanelTiles({required this.minWidth, required this.children});
+
+  final double minWidth;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    const gap = 12.0;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final width = constraints.maxWidth;
+        final columns = ((width + gap) / (minWidth + gap)).floor().clamp(1, 3);
+        final tileWidth = ((width - gap * (columns - 1)) / columns)
+            .floorToDouble();
+        return Wrap(
+          spacing: gap,
+          runSpacing: gap,
+          children: [
+            for (final child in children)
+              SizedBox(width: tileWidth, child: child),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _QuickAction extends StatelessWidget {
+  const _QuickAction({
+    required this.icon,
+    required this.label,
+    required this.onPressed,
+    this.primary = false,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onPressed;
+  final bool primary;
+
+  @override
+  Widget build(BuildContext context) {
+    const padding = EdgeInsets.symmetric(horizontal: 14, vertical: 12);
+    final shape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(12),
+    );
+    final child = Row(
+      children: [
+        ExcludeSemantics(
+          child: Icon(icon, size: 21, color: primary ? navy : cyan),
+        ),
+        const SizedBox(width: 10),
+        Expanded(child: Text(label)),
+        const Icon(Icons.chevron_right, size: 18),
+      ],
+    );
+    if (primary) {
+      return FilledButton(
+        onPressed: onPressed,
+        style: FilledButton.styleFrom(
+          backgroundColor: cyan,
+          foregroundColor: navy,
+          minimumSize: const Size(0, 56),
+          padding: padding,
+          shape: shape,
+        ),
+        child: child,
+      );
+    }
+
+    return OutlinedButton(
+      onPressed: onPressed,
+      style: OutlinedButton.styleFrom(
+        backgroundColor: field,
+        foregroundColor: Colors.white,
+        minimumSize: const Size(0, 56),
+        padding: padding,
+        side: const BorderSide(color: Colors.white24),
+        shape: shape,
+      ),
+      child: child,
     );
   }
 }
@@ -477,16 +588,10 @@ class _Heading extends StatelessWidget {
       children: [
         Text(
           title,
-          style: const TextStyle(
-            fontSize: 25,
-            fontWeight: FontWeight.w800,
-          ),
+          style: const TextStyle(fontSize: 25, fontWeight: FontWeight.w800),
         ),
         const SizedBox(height: 5),
-        Text(
-          subtitle,
-          style: const TextStyle(color: Colors.white60),
-        ),
+        Text(subtitle, style: const TextStyle(color: Colors.white60)),
       ],
     );
   }
@@ -506,10 +611,7 @@ class _Card extends StatelessWidget {
         borderRadius: BorderRadius.circular(18),
         border: Border.all(color: Colors.white12),
       ),
-      child: Material(
-        type: MaterialType.transparency,
-        child: child,
-      ),
+      child: Material(type: MaterialType.transparency, child: child),
     );
   }
 }
@@ -519,36 +621,38 @@ class _Metric extends StatelessWidget {
   final String title;
   final String value;
 
-  const _Metric({
-    required this.icon,
-    required this.title,
-    required this.value,
-  });
+  const _Metric({required this.icon, required this.title, required this.value});
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      width: 225,
-      child: _Card(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Icon(icon, color: cyan, size: 28),
-            const SizedBox(height: 17),
-            Text(
-              title,
-              style: const TextStyle(color: Colors.white60),
+    final typography = Theme.of(context).textTheme;
+    return _Card(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          DecoratedBox(
+            decoration: BoxDecoration(
+              color: cyan.withValues(alpha: .10),
+              borderRadius: BorderRadius.circular(12),
             ),
-            const SizedBox(height: 6),
-            Text(
-              value,
-              style: const TextStyle(
-                fontSize: 22,
-                fontWeight: FontWeight.bold,
-              ),
+            child: Padding(
+              padding: const EdgeInsets.all(10),
+              child: Icon(icon, color: cyan, size: 24),
             ),
-          ],
-        ),
+          ),
+          const SizedBox(height: 14),
+          Text(
+            title,
+            style: typography.titleSmall?.copyWith(color: Colors.white70),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            value,
+            style: typography.headlineMedium?.copyWith(
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+        ],
       ),
     );
   }
