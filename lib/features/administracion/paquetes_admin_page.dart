@@ -56,50 +56,53 @@ class _PaquetesAdminPageState extends State<PaquetesAdminPage> {
   );
   late final _paquetes = _coleccion.snapshots();
 
-  bool _agregandoSugeridos = false;
+  bool _publicandoSugeridos = false;
 
-  Future<void> _agregarSugeridos() async {
-    if (_agregandoSugeridos) return;
-    setState(() => _agregandoSugeridos = true);
+  Future<void> _publicarSugeridos() async {
+    if (_publicandoSugeridos) return;
+    setState(() => _publicandoSugeridos = true);
     try {
-      final creados = await KoLineFirebase.firestore.runTransaction((tx) async {
-        final faltantes = <int>[];
-        for (var i = 0; i < _paquetesSugeridos.length; i++) {
-          final documento = _coleccion.doc(_paquetesSugeridos[i].id);
-          if (!(await tx.get(documento)).exists) faltantes.add(i);
+      await KoLineFirebase.firestore.runTransaction((tx) async {
+        final documentos = <DocumentSnapshot<Map<String, dynamic>>>[];
+        for (final paquete in _paquetesSugeridos) {
+          documentos.add(await tx.get(_coleccion.doc(paquete.id)));
         }
 
-        for (final i in faltantes) {
+        for (var i = 0; i < documentos.length; i++) {
+          final documento = documentos[i];
           final paquete = _paquetesSugeridos[i];
-          tx.set(_coleccion.doc(paquete.id), {
-            'nombre': paquete.nombre,
-            'descripcion': paquete.descripcion,
-            'bajadaMbps': paquete.bajada,
-            'subidaMbps': paquete.subida,
-            'precioMensualCentavos': paquete.mensualidad,
-            'costoInstalacionCentavos': 60000,
-            'activo': false,
-          });
+          if (!documento.exists) {
+            tx.set(documento.reference, {
+              'nombre': paquete.nombre,
+              'descripcion': paquete.descripcion,
+              'bajadaMbps': paquete.bajada,
+              'subidaMbps': paquete.subida,
+              'precioMensualCentavos': paquete.mensualidad,
+              'costoInstalacionCentavos': 60000,
+              'activo': true,
+            });
+          } else if (documento.data()?['activo'] != true) {
+            tx.update(documento.reference, {'activo': true});
+          }
         }
-        return faltantes.length;
       });
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            creados == 0
-                ? 'Los paquetes sugeridos ya están en el catálogo.'
-                : 'Paquetes agregados como inactivos: $creados.',
-          ),
+        const SnackBar(
+          content: Text('Los cuatro paquetes ya están publicados.'),
         ),
       );
     } on FirebaseException {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('No se pudieron agregar los paquetes.')),
+        const SnackBar(
+          content: Text(
+            'No se pudieron publicar los paquetes. Revisa tu acceso o edita los datos incompletos.',
+          ),
+        ),
       );
     } finally {
-      if (mounted) setState(() => _agregandoSugeridos = false);
+      if (mounted) setState(() => _publicandoSugeridos = false);
     }
   }
 
@@ -140,9 +143,12 @@ class _PaquetesAdminPageState extends State<PaquetesAdminPage> {
             if (documentos == null) {
               return const Center(child: CircularProgressIndicator());
             }
-            final ids = documentos.map((doc) => doc.id).toSet();
+            final idsActivos = documentos
+                .where((doc) => doc.data()['activo'] == true)
+                .map((doc) => doc.id)
+                .toSet();
             final faltanSugeridos = _paquetesSugeridos.any(
-              (paquete) => !ids.contains(paquete.id),
+              (paquete) => !idsActivos.contains(paquete.id),
             );
             return ListView(
               padding: const EdgeInsets.fromLTRB(20, 24, 20, 96),
@@ -151,12 +157,14 @@ class _PaquetesAdminPageState extends State<PaquetesAdminPage> {
                   Align(
                     alignment: Alignment.centerLeft,
                     child: OutlinedButton.icon(
-                      onPressed: _agregandoSugeridos ? null : _agregarSugeridos,
+                      onPressed: _publicandoSugeridos
+                          ? null
+                          : _publicarSugeridos,
                       icon: const Icon(Icons.playlist_add),
                       label: Text(
-                        _agregandoSugeridos
-                            ? 'Guardando…'
-                            : 'Agregar paquetes sugeridos como inactivos',
+                        _publicandoSugeridos
+                            ? 'Publicando…'
+                            : 'Publicar los 4 paquetes sugeridos',
                       ),
                     ),
                   ),

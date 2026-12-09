@@ -60,9 +60,16 @@ class TarjetaPaquete extends StatelessWidget {
     final detalles = paquete;
     final etiqueta = estado;
     final tema = Theme.of(context).textTheme;
-    final imagen = nombre.toLowerCase().contains('familiar')
-        ? 'assets/paquetes/familiar.webp'
-        : 'assets/paquetes/router.webp';
+    final imagen = switch (detalles?.id) {
+      'koline-esencial-30' => 'assets/paquetes/koline-esencial-30.webp',
+      'koline-conecta-75' => 'assets/paquetes/koline-conecta-75.webp',
+      'koline-plus-150' => 'assets/paquetes/koline-plus-150.webp',
+      'koline-ultra-300' => 'assets/paquetes/koline-ultra-300.webp',
+      _ =>
+        nombre.toLowerCase().contains('familiar')
+            ? 'assets/paquetes/familiar.webp'
+            : 'assets/paquetes/router.webp',
+    };
     final colorEstado = switch (etiqueta) {
       'Activo' => cyan,
       'Requiere revisión' => Colors.amberAccent,
