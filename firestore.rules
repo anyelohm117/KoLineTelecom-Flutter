@@ -85,13 +85,39 @@ service cloud.firestore {
     function invitacionValida(correo) {
       let datos = request.resource.data;
       let campos = ['correo', 'nombre', 'rol', 'creadaPorUid', 'creadaEn', 'estado'];
-      return datos.keys().hasAll(campos) && datos.keys().hasOnly(campos)
+      return datos.keys().hasAll(campos)
+        && datos.keys().hasOnly(campos.concat(['uidFirebase', 'servicio']))
         && datos.correo == correo && correo == correo.lower()
         && correo.size() <= 254 && correo.matches('^[^@ /]+@[^@ /]+[.][^@ /]+$')
         && datos.nombre is string && datos.nombre.size() >= 2 && datos.nombre.size() <= 150
         && datos.rol in ['cliente', 'empleado']
+        && (!('uidFirebase' in datos) || (
+          datos.rol == 'cliente' && idValido(datos.uidFirebase)
+          && datos.uidFirebase.size() <= 128
+        ))
+        && (!('servicio' in datos) || (
+          datos.rol == 'cliente' && asignacionEnInvitacionValida(datos.servicio)
+        ))
         && datos.creadaPorUid == request.auth.uid
         && datos.creadaEn == request.time && datos.estado == 'pendiente';
+    }
+
+    function asignacionEnInvitacionValida(servicio) {
+      let campos = ['paqueteId', 'paqueteNombre', 'domicilio'];
+      return servicio is map
+        && servicio.keys().hasAll(campos) && servicio.keys().hasOnly(campos)
+        && idValido(servicio.paqueteId) && textoValido(servicio.paqueteNombre)
+        && servicio.domicilio is string
+        && servicio.domicilio.size() >= 5 && servicio.domicilio.size() <= 300
+        && paqueteDisponible(servicio.paqueteId, servicio.paqueteNombre);
+    }
+
+    function destinatarioInvitacion(correo, invitacion) {
+      return autenticado() && request.auth.token.email is string
+        && request.auth.token.email.lower() == correo
+        && (('uidFirebase' in invitacion)
+          ? request.auth.uid == invitacion.uidFirebase
+          : request.auth.token.email_verified == true);
     }
 
     function invitacionCanjeada(uid, correo) {
@@ -99,7 +125,7 @@ service cloud.firestore {
       let antes = get(ruta).data;
       let despues = getAfter(ruta).data;
       let perfil = request.resource.data;
-      return antes.estado == 'pendiente'
+      return antes.estado == 'pendiente' && destinatarioInvitacion(correo, antes)
         && despues.estado == 'aceptada' && despues.aceptadaPorUid == uid
         && despues.aceptadaEn == request.time
         && perfil.nombre == antes.nombre && perfil.rol == antes.rol
@@ -115,17 +141,45 @@ service cloud.firestore {
         && perfil.correo == request.auth.token.email;
     }
 
+    function servicioCoincideConInvitacion(servicio, invitacion) {
+      let campos = [
+        'clienteUid', 'clienteNombre', 'paqueteId', 'paqueteNombre',
+        'domicilio', 'estado', 'tecnicosAsignados', 'activadoEn'
+      ];
+      return invitacion.rol == 'cliente'
+        && servicio.keys().hasAll(campos) && servicio.keys().hasOnly(campos)
+        && servicio.clienteUid == request.auth.uid
+        && servicio.clienteNombre == invitacion.nombre
+        && servicio.paqueteId == invitacion.servicio.paqueteId
+        && servicio.paqueteNombre == invitacion.servicio.paqueteNombre
+        && servicio.domicilio == invitacion.servicio.domicilio
+        && servicio.estado == 'activo' && servicio.activadoEn == request.time
+        && servicio.tecnicosAsignados == [];
+    }
+
+    function vinculaServicioInvitado(invitacion) {
+      let id = 'manual_' + request.auth.uid;
+      let ruta = /databases/$(database)/documents/servicios/$(id);
+      return !('servicio' in invitacion)
+        || (!exists(ruta)
+          && servicioCoincideConInvitacion(getAfter(ruta).data, invitacion));
+    }
+
     match /invitaciones_usuarios/{correo} {
-      allow get: if tieneRol('admin') || correoVerificado(correo);
+      allow get: if tieneRol('admin')
+        || (resource == null
+          ? correoVerificado(correo)
+          : destinatarioInvitacion(correo, resource.data));
       allow list: if tieneRol('admin');
       allow create: if tieneRol('admin') && invitacionValida(correo);
-      allow update: if correoVerificado(correo) && resource.data.estado == 'pendiente'
+      allow update: if destinatarioInvitacion(correo, resource.data)
+        && resource.data.estado == 'pendiente'
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(
           ['estado', 'aceptadaPorUid', 'aceptadaEn'])
         && request.resource.data.estado == 'aceptada'
         && request.resource.data.aceptadaPorUid == request.auth.uid
         && request.resource.data.aceptadaEn == request.time
-        && vinculaPerfilNuevo();
+        && vinculaPerfilNuevo() && vinculaServicioInvitado(resource.data);
     }
 
     function perfilValido() {
@@ -173,7 +227,7 @@ service cloud.firestore {
         || (tieneRol('admin') && resource.data.rol in ['cliente', 'tecnico', 'empleado']);
       allow get: if tieneRol('empleado') && resource.data.rol == 'cliente';
       allow create: if esTitular(uid) && request.auth.token.email is string
-        && correoVerificado(request.auth.token.email.lower()) && perfilValido()
+        && perfilValido()
         && request.resource.data.creadoEn == request.time
         && invitacionCanjeada(uid, request.auth.token.email.lower());
       allow update: if esTitular(uid) && perfilValido()
@@ -327,12 +381,26 @@ service cloud.firestore {
           get(/databases/$(database)/documents/instalaciones/$(servicioId)).data.paqueteNombre;
     }
 
+    function servicioDeInvitacionValido() {
+      let correo = request.auth.token.email.lower();
+      let ruta = /databases/$(database)/documents/invitaciones_usuarios/$(correo);
+      let antes = get(ruta).data;
+      let despues = getAfter(ruta).data;
+      return destinatarioInvitacion(correo, antes)
+        && antes.estado == 'pendiente' && 'servicio' in antes
+        && despues.estado == 'aceptada'
+        && despues.aceptadaPorUid == request.auth.uid && despues.aceptadaEn == request.time
+        && servicioCoincideConInvitacion(request.resource.data, antes);
+    }
+
     match /servicios/{servicioId} {
       allow read: if tieneRol('admin')
         || (tienePerfil() && resource.data.clienteUid == request.auth.uid)
         || tecnicoAsignado(resource.data);
       allow create: if (tieneRol('admin') && servicioValido())
-        || (puedeAtenderInstalaciones() && servicioDeInstalacionValido(servicioId));
+        || (puedeAtenderInstalaciones() && servicioDeInstalacionValido(servicioId))
+        || (autenticado() && request.auth.token.email is string
+          && servicioId == 'manual_' + request.auth.uid && servicioDeInvitacionValido());
       allow update: if tieneRol('admin') && (
         (
           resource.data.get('instalacionId', null) == null

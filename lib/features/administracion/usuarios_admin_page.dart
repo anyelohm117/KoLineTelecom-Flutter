@@ -18,10 +18,9 @@ class UsuariosAdminPage extends StatefulWidget {
 class _UsuariosAdminPageState extends State<UsuariosAdminPage> {
   late final _usuarios = KoLineFirebase.firestore
       .collection('usuarios')
-      .where('rol', whereIn: ['cliente', 'tecnico', 'empleado'])
-      .snapshots();
-  late final _invitaciones = InvitacionesRepository(KoLineFirebase.firestore)
-      .observar();
+      .where('rol', whereIn: ['cliente', 'tecnico', 'empleado']).snapshots();
+  late final _invitaciones =
+      InvitacionesRepository(KoLineFirebase.firestore).observar();
 
   Future<void> _nuevoUsuario() async {
     final correo = await Navigator.of(context).push<String>(
@@ -112,10 +111,9 @@ class _ClientesAdminSectionState extends State<ClientesAdminSection> {
                 );
               }
               clientes.sort(
-                (a, b) =>
-                    _nombreCliente(a)
-                        .toLowerCase()
-                        .compareTo(_nombreCliente(b).toLowerCase()),
+                (a, b) => _nombreCliente(a)
+                    .toLowerCase()
+                    .compareTo(_nombreCliente(b).toLowerCase()),
               );
               return _TarjetasClientes(clientes: clientes);
             },
@@ -162,8 +160,8 @@ class _TarjetasClientes extends StatelessWidget {
         final columnas = ancho >= 3 * 280 + 2 * espacio
             ? 3
             : ancho >= 2 * 280 + espacio
-            ? 2
-            : 1;
+                ? 2
+                : 1;
         final anchoTarjeta = (ancho - (columnas - 1) * espacio) / columnas;
         return ListView.builder(
           padding: const EdgeInsets.fromLTRB(margen, 20, margen, 25),
@@ -301,7 +299,9 @@ class _ListaUsuarios extends StatelessWidget {
             if (documentos.isEmpty)
               ListTile(
                 title: Text(
-                  invitaciones ? 'Aún no hay invitaciones.' : 'Aún no hay clientes, técnicos o empleados registrados.',
+                  invitaciones
+                      ? 'Aún no hay invitaciones.'
+                      : 'Aún no hay clientes, técnicos o empleados registrados.',
                 ),
               ),
             for (final documento in documentos)
@@ -373,7 +373,10 @@ class _ServiciosClientePageState extends State<_ServiciosClientePage> {
           content: Text(
             error is StateError
                 ? error.message
-                : 'No se pudo cambiar el paquete. Intenta de nuevo.',
+                : error is FirebaseException &&
+                        error.code == 'permission-denied'
+                    ? 'Firestore rechazó el cambio. Verifica el acceso de administrador y las reglas publicadas.'
+                    : 'No se pudo cambiar el paquete. Intenta de nuevo.',
           ),
         ),
       );
@@ -513,7 +516,13 @@ class _NuevoUsuarioPageState extends State<_NuevoUsuarioPage> {
   final _formulario = GlobalKey<FormState>();
   final _nombre = TextEditingController();
   final _correo = TextEditingController();
+  final _domicilio = TextEditingController();
+  final _uidFirebase = TextEditingController();
   late final _repositorio = InvitacionesRepository(KoLineFirebase.firestore);
+  late final _catalogo = ServiciosRepository.observarCatalogo(
+    KoLineFirebase.firestore.collection('paquetes_internet'),
+  ).first;
+  PaqueteInternet? _paquete;
   RolUsuario _rol = RolUsuario.cliente;
   bool _ocupado = false;
   String? _error;
@@ -522,6 +531,8 @@ class _NuevoUsuarioPageState extends State<_NuevoUsuarioPage> {
   void dispose() {
     _nombre.dispose();
     _correo.dispose();
+    _domicilio.dispose();
+    _uidFirebase.dispose();
     super.dispose();
   }
 
@@ -535,12 +546,22 @@ class _NuevoUsuarioPageState extends State<_NuevoUsuarioPage> {
       _error = null;
     });
     final correo = _correo.text.trim().toLowerCase();
+    final paquete = _rol == RolUsuario.cliente ? _paquete : null;
+    final uid = _uidFirebase.text.trim();
     try {
       final guardada = await _repositorio.invitar(
         nombre: _nombre.text.trim(),
         correo: correo,
         rol: _rol,
         adminUid: sesion.uid,
+        uidFirebase: _rol == RolUsuario.cliente && uid.isNotEmpty ? uid : null,
+        servicio: paquete == null
+            ? null
+            : (
+                paqueteId: paquete.id,
+                paqueteNombre: paquete.nombre,
+                domicilio: _domicilio.text.trim(),
+              ),
       );
       if (!mounted) return;
       if (guardada) {
@@ -552,7 +573,7 @@ class _NuevoUsuarioPageState extends State<_NuevoUsuarioPage> {
       if (mounted) {
         setState(() {
           _error = error.code == 'permission-denied'
-              ? 'Se requiere permiso de administrador.'
+              ? 'Firestore rechazó la invitación. Verifica el acceso, el paquete y las reglas publicadas.'
               : 'No se pudo guardar la invitación. Intenta de nuevo.';
         });
       }
@@ -598,9 +619,9 @@ class _NuevoUsuarioPageState extends State<_NuevoUsuarioPage> {
                     ),
                     validator: (valor) =>
                         RegExp(r'^[^\s@/]+@[^\s@/]+\.[^\s@/]+$')
-                            .hasMatch((valor ?? '').trim())
-                        ? null
-                        : 'Introduce un correo válido.',
+                                .hasMatch((valor ?? '').trim())
+                            ? null
+                            : 'Introduce un correo válido.',
                   ),
                   const SizedBox(height: 12),
                   DropdownButtonFormField<RolUsuario>(
@@ -619,10 +640,86 @@ class _NuevoUsuarioPageState extends State<_NuevoUsuarioPage> {
                             if (rol != null) setState(() => _rol = rol);
                           },
                   ),
+                  if (_rol == RolUsuario.cliente) ...[
+                    const SizedBox(height: 16),
+                    TextFormField(
+                      controller: _uidFirebase,
+                      enabled: !_ocupado,
+                      maxLength: 128,
+                      autocorrect: false,
+                      decoration: const InputDecoration(
+                        labelText: 'UID de Firebase Authentication (opcional)',
+                        helperText:
+                            'Pega el UID de la cuenta creada en Firebase para activarla sin correo de verificación.',
+                        helperMaxLines: 3,
+                      ),
+                      validator: (valor) {
+                        final uid = (valor ?? '').trim();
+                        return uid.isNotEmpty &&
+                                !RegExp(r'^[A-Za-z0-9_-]+$').hasMatch(uid)
+                            ? 'Introduce un UID válido.'
+                            : null;
+                      },
+                      onChanged: (_) => setState(() {}),
+                    ),
+                    const SizedBox(height: 12),
+                    FutureBuilder<List<PaqueteInternet>>(
+                      future: _catalogo,
+                      builder: (context, snapshot) {
+                        if (snapshot.hasError) {
+                          return const Text(
+                            'No se pudo cargar el catálogo. Puedes guardar la invitación sin paquete.',
+                          );
+                        }
+                        final paquetes = snapshot.data;
+                        if (paquetes == null)
+                          return const LinearProgressIndicator();
+                        return DropdownButtonFormField<PaqueteInternet>(
+                          initialValue: _paquete,
+                          isExpanded: true,
+                          decoration: const InputDecoration(
+                            labelText: 'Paquete de internet (opcional)',
+                          ),
+                          items: [
+                            const DropdownMenuItem(child: Text('Sin asignar')),
+                            for (final paquete in paquetes)
+                              DropdownMenuItem(
+                                value: paquete,
+                                child: Text(paquete.nombre,
+                                    overflow: TextOverflow.ellipsis),
+                              ),
+                          ],
+                          onChanged: _ocupado
+                              ? null
+                              : (paquete) => setState(() => _paquete = paquete),
+                        );
+                      },
+                    ),
+                    if (_paquete != null) ...[
+                      const SizedBox(height: 12),
+                      TextFormField(
+                        controller: _domicilio,
+                        enabled: !_ocupado,
+                        maxLength: 300,
+                        decoration: const InputDecoration(
+                          labelText: 'Domicilio del servicio',
+                          helperText:
+                              'El paquete se activa al aceptar la invitación.',
+                          helperMaxLines: 2,
+                        ),
+                        validator: (valor) => (valor ?? '').trim().length < 5
+                            ? 'Escribe el domicilio completo.'
+                            : null,
+                      ),
+                    ],
+                  ],
                   const SizedBox(height: 12),
-                  const Text(
-                    'Indícale a la persona que se registre en KoLineTelecom con este correo. '
-                    'Recibirá la verificación al crear su cuenta.',
+                  Text(
+                    _rol == RolUsuario.cliente &&
+                            _uidFirebase.text.trim().isNotEmpty
+                        ? 'Usa el correo exacto de Firebase Authentication. El cliente iniciará sesión con la cuenta existente.'
+                        : 'Indícale a la persona que se registre en KoLineTelecom con este correo. '
+                            'Recibirá la verificación al crear su cuenta.',
                   ),
                   if (_error != null) ...[
                     const SizedBox(height: 12),
