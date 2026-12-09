@@ -63,16 +63,9 @@ class _KoLineAppState extends State<KoLineApp> {
             ),
           ],
           child: MaterialApp(
-            title: KoLineFirebase.esDemo ? 'KoLine Telecom · Demo local' : 'KoLine Telecom',
+            title: 'KoLine Telecom',
             debugShowCheckedModeBanner: false,
             theme: appTheme,
-            builder: KoLineFirebase.esDemo
-                ? (context, child) => Banner(
-                    message: 'DEMO LOCAL',
-                    location: BannerLocation.topEnd,
-                    child: child!,
-                  )
-                : null,
             home: snapshot.hasError
                 ? const Scaffold(
                     body: Center(

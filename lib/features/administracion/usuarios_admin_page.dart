@@ -15,7 +15,7 @@ class UsuariosAdminPage extends StatefulWidget {
 class _UsuariosAdminPageState extends State<UsuariosAdminPage> {
   late final _usuarios = KoLineFirebase.firestore
       .collection('usuarios')
-      .where('rol', whereIn: ['cliente', 'empleado'])
+      .where('rol', whereIn: ['cliente', 'tecnico', 'empleado'])
       .snapshots();
   late final _invitaciones = InvitacionesRepository(KoLineFirebase.firestore)
       .observar();
@@ -96,9 +96,7 @@ class _ListaUsuarios extends StatelessWidget {
             if (documentos.isEmpty)
               ListTile(
                 title: Text(
-                  invitaciones
-                      ? 'Aún no hay invitaciones.'
-                      : 'Aún no hay clientes o empleados registrados.',
+                  invitaciones ? 'Aún no hay invitaciones.' : 'Aún no hay clientes, técnicos o empleados registrados.',
                 ),
               ),
             for (final documento in documentos)
@@ -118,11 +116,11 @@ class _ListaUsuarios extends StatelessWidget {
                           : 'Pendiente',
                   ].join(' · '),
                 ),
-                trailing: Text(
-                  documento.data()['rol'] == 'empleado'
-                      ? 'Empleado'
-                      : 'Cliente',
-                ),
+                trailing: Text(switch (documento.data()['rol']) {
+                  'tecnico' => 'Técnico',
+                  'empleado' => 'Empleado',
+                  _ => 'Cliente',
+                }),
               ),
           ],
         );

@@ -38,6 +38,16 @@ class ServiciosContratadosRepository {
   final CollectionReference<Map<String, dynamic>> _servicios;
   final CollectionReference<Map<String, dynamic>> _usuarios;
 
+  Stream<List<ServicioContratado>> observarDelCliente(String uid) {
+    return _servicios
+        .where('clienteUid', isEqualTo: uid)
+        .snapshots()
+        .map(
+          (snapshot) =>
+              snapshot.docs.map(ServicioContratado.fromDocument).toList(),
+        );
+  }
+
   Stream<List<ServicioContratado>> observar(String uid, RolUsuario rol) {
     final query = rol == RolUsuario.admin
         ? _servicios

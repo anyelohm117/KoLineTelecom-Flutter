@@ -117,33 +117,31 @@ prueba y verifica que otra cuenta cliente no pueda consultarla. Una solicitud
 de instalación y la activación del servicio son operaciones separadas. El
 administrador activa el servicio desde el panel una vez confirmada la instalación.
 
-## Demostración local con correos ficticios
+## Prueba con Firestore en Firebase Spark
 
-Instala Firebase CLI, Node.js y Java para ejecutar los emuladores. Abre
-PowerShell en la raíz del proyecto y deja este comando ejecutándose:
+1. Publica las reglas de `firestore.rules` en `kolinetelecom`. Conserva los
+   permisos de otras colecciones que hayas configurado directamente en Firebase.
+2. Revisa en Firebase Console que tus cuentas del administrador y del cliente
+   existan en Authentication y que su UID coincida con el documento de
+   `usuarios/{uid}`. El perfil incluye el nombre, correo y rol.
+3. Desde la rama `feature/tickets-firestore`, ejecuta `flutter pub get` y
+   `flutter run -d edge`. La app usa el proyecto `kolinetelecom`.
+4. Como administrador, abre **Administración → Paquetes**. Completa el nombre,
+   la descripción, ambas velocidades, la mensualidad y el costo de instalación.
+   Captura los importes confirmados en pesos. El formulario los guarda como
+   enteros en centavos. Marca **Disponible en el catálogo** para publicarlo.
+5. Abre **Administración → Usuarios** y verifica los perfiles. Luego asigna
+   el paquete al cliente desde **Asignar paquete a cliente**.
+6. Inicia sesión como cliente y abre **Paquetes e instalaciones**. Confirma
+   que el catálogo muestre el paquete activo y **Mis servicios** muestre
+   la asignación. Entra como técnico asignado para revisar el servicio en
+   **Nuevo reporte**. Una cuenta de empleado puede consultar su perfil y
+   el catálogo activo.
 
-```powershell
-firebase emulators:start --only auth,firestore --project demo-koline
-```
-
-En otra terminal, prepara dos cuentas de personal y un paquete ficticio, y
-ejecuta Flutter en modo demo:
-
-```powershell
-node tool/preparar_demo.mjs
-flutter pub get
-flutter run -d edge --dart-define=KOLINE_DEMO=true
-```
-
-Entra como `admin@koline.example` con la contraseña que imprime el script.
-Desde **Administración → Usuarios → Nuevo usuario**, invita un correo ficticio
-como `cliente@koline.example`. Cierra sesión y regístrate con ese correo y
-una contraseña de tu elección. Abre el enlace de verificación que aparece
-en la terminal de los emuladores y pulsa **Ya verifiqué mi correo** en la app.
-
-La banda **DEMO LOCAL** identifica la sesión de prueba. El proyecto local
-`demo-koline` y sus cuentas son independientes de `kolinetelecom`. Las
-compilaciones de lanzamiento usan la configuración real.
+Los registros de roles pueden verificarse en Firestore. Las cuentas ficticias
+preparadas en Firebase Console con un perfil existente entran con su correo y
+contraseña. Para las invitaciones de cuentas nuevas se usa un correo que la
+persona pueda verificar.
 
 ## Invitaciones desde Administración en Spark
 

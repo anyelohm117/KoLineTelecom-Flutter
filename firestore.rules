@@ -180,13 +180,41 @@ service cloud.firestore {
         && request.resource.data.creadoEn == resource.data.get('creadoEn', request.time);
     }
 
+    function camposPaquete() {
+      return ['nombre', 'descripcion', 'bajadaMbps', 'subidaMbps',
+        'precioMensualCentavos', 'costoInstalacionCentavos', 'activo'];
+    }
+
+    function velocidadValida(valor) {
+      return valor is int && valor > 0 && valor <= 1000000;
+    }
+
+    function importeValido(valor) {
+      return valor is int && valor >= 0 && valor <= 999999999;
+    }
+
+    function datosPaqueteValidos() {
+      let datos = request.resource.data;
+      return datos.keys().hasAll(camposPaquete())
+        && textoValido(datos.nombre) && datos.nombre.size() <= 120
+        && textoValido(datos.descripcion) && datos.descripcion.size() <= 1000
+        && velocidadValida(datos.bajadaMbps) && velocidadValida(datos.subidaMbps)
+        && importeValido(datos.precioMensualCentavos)
+        && importeValido(datos.costoInstalacionCentavos)
+        && datos.activo is bool;
+    }
+
     match /paquetes_internet/{paqueteId} {
-      allow read: if tienePerfil() && resource.data.activo == true;
+      allow read: if tieneRol('admin') || (tienePerfil() && resource.data.activo == true);
+      allow create: if tieneRol('admin') && datosPaqueteValidos()
+        && request.resource.data.keys().hasOnly(camposPaquete());
+      allow update: if tieneRol('admin') && datosPaqueteValidos()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(camposPaquete());
     }
 
     match /instalaciones/{instalacionId} {
       allow read: if tienePerfil() && resource.data.usuarioUid == request.auth.uid;
-      allow create: if tienePerfil() && instalacionValida();
+      allow create: if tieneRol('cliente') && instalacionValida();
     }
 
     function clienteCoincide(uid, nombre) {

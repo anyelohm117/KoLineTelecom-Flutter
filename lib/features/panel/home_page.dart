@@ -8,6 +8,7 @@ import '../../core/widgets/backdrop.dart';
 import '../../models/rol_usuario.dart';
 import '../../providers/ticket_provider.dart';
 import '../acceso/password_page.dart';
+import '../administracion/paquetes_admin_page.dart';
 import '../administracion/usuarios_admin_page.dart';
 import '../perfil/perfil_controller.dart';
 import '../perfil/perfil_screen.dart';
@@ -282,12 +283,18 @@ class _HomePageState extends State<HomePage> {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const _Heading('Administración', 'Cuentas de clientes y empleados'),
+            const _Heading('Administración', 'Cuentas y catálogo de paquetes'),
             const SizedBox(height: 12),
             FilledButton.icon(
               onPressed: () => go(context, const UsuariosAdminPage()),
               icon: const Icon(Icons.people_outline),
               label: const Text('Usuarios'),
+            ),
+            const SizedBox(height: 12),
+            FilledButton.icon(
+              onPressed: () => go(context, const PaquetesAdminPage()),
+              icon: const Icon(Icons.wifi),
+              label: const Text('Paquetes'),
             ),
           ],
         );
@@ -387,9 +394,9 @@ class _HomePageState extends State<HomePage> {
                     label: const Text('Ver tickets'),
                   ),
                   OutlinedButton.icon(
-                    onPressed: () => go(context, ServiciosPage(uid: widget.uid)),
+                    onPressed: () => go(context, ServiciosPage(uid: widget.uid, rol: widget.rol)),
                     icon: const Icon(Icons.wifi),
-                    label: const Text('Paquetes e instalaciones'),
+                    label: Text(widget.rol == RolUsuario.cliente ? 'Paquetes e instalaciones' : 'Paquetes de internet'),
                   ),
                   if (widget.rol.puedeReportar)
                     OutlinedButton.icon(

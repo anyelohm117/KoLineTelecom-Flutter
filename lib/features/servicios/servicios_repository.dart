@@ -19,18 +19,47 @@ class PaqueteInternet {
   final int precioMensualCentavos;
   final int costoInstalacionCentavos;
 
-  factory PaqueteInternet.fromDocument(
-    QueryDocumentSnapshot<Map<String, dynamic>> documento,
+  static int? entero(Object? valor) {
+    if (valor is int) return valor;
+    if (valor is double &&
+        valor.isFinite &&
+        valor == valor.truncateToDouble()) {
+      return valor.toInt();
+    }
+    return null;
+  }
+
+  static PaqueteInternet? desdeFirestore(
+    String id,
+    Map<String, dynamic> datos,
   ) {
-    final datos = documento.data();
+    final nombre = datos['nombre'];
+    final descripcion = datos['descripcion'];
+    final bajada = entero(datos['bajadaMbps']);
+    final subida = entero(datos['subidaMbps']);
+    final mensualidad = entero(datos['precioMensualCentavos']);
+    final instalacion = entero(datos['costoInstalacionCentavos']);
+    if (nombre is! String ||
+        nombre.trim().isEmpty ||
+        descripcion is! String ||
+        bajada == null ||
+        bajada <= 0 ||
+        subida == null ||
+        subida <= 0 ||
+        mensualidad == null ||
+        mensualidad < 0 ||
+        instalacion == null ||
+        instalacion < 0) {
+      return null;
+    }
     return PaqueteInternet(
-      id: documento.id,
-      nombre: datos['nombre'] as String,
-      descripcion: datos['descripcion'] as String,
-      bajadaMbps: datos['bajadaMbps'] as int,
-      subidaMbps: datos['subidaMbps'] as int,
-      precioMensualCentavos: datos['precioMensualCentavos'] as int,
-      costoInstalacionCentavos: datos['costoInstalacionCentavos'] as int,
+      id: id,
+      nombre: nombre,
+      descripcion: descripcion,
+      bajadaMbps: bajada,
+      subidaMbps: subida,
+      precioMensualCentavos: mensualidad,
+      costoInstalacionCentavos: instalacion,
     );
   }
 }
@@ -60,7 +89,10 @@ class ServiciosRepository {
     CollectionReference<Map<String, dynamic>> paquetes,
   ) {
     return paquetes.where('activo', isEqualTo: true).snapshots().map((query) {
-      final paquetes = query.docs.map(PaqueteInternet.fromDocument).toList();
+      final paquetes = query.docs
+          .map((doc) => PaqueteInternet.desdeFirestore(doc.id, doc.data()))
+          .whereType<PaqueteInternet>()
+          .toList();
       paquetes.sort(
         (a, b) => a.precioMensualCentavos.compareTo(b.precioMensualCentavos),
       );

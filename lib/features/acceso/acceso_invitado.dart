@@ -79,15 +79,6 @@ class _AccesoInvitadoState extends State<AccesoInvitado> {
                         '${widget.usuario.email}. Pide al administrador que invite ese correo.',
               textAlign: TextAlign.center,
             ),
-            if (KoLineFirebase.esDemo && verificar)
-              const Padding(
-                padding: EdgeInsets.only(top: 10),
-                child: Text(
-                  'Abre el enlace de verificación que aparece en la terminal '
-                  'del emulador de Firebase.',
-                  textAlign: TextAlign.center,
-                ),
-              ),
             const SizedBox(height: 16),
             FilledButton(
               onPressed: _comprobar,
