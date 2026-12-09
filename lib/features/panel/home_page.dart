@@ -20,6 +20,7 @@ import '../servicios/servicios_page.dart';
 import '../servicios/servicios_contratados_repository.dart';
 
 import '../consulta_tickets/tickets_screen.dart';
+import 'cuenta_cliente.dart';
 
 class HomePage extends StatefulWidget {
   final String uid;
@@ -334,6 +335,19 @@ class _HomePageState extends State<HomePage> {
               label: const Text('Paquetes'),
             ),
           ],
+        );
+      }
+      if (widget.rol == RolUsuario.cliente) {
+        return CuentaCliente(
+          key: ValueKey(widget.uid),
+          uid: widget.uid,
+          nombre: nombre,
+          correo: correo,
+          editarPerfil: _abrirPerfil,
+          cambiarClave: () => go(context, const PasswordPage()),
+          abrirServicios: () =>
+              go(context, ServiciosPage(uid: widget.uid, rol: widget.rol)),
+          abrirTickets: () => setState(() => selected = 2),
         );
       }
       return Column(
