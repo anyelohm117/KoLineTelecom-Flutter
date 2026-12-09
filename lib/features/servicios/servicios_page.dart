@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../core/firebase/koline_firebase.dart';
 import '../../core/widgets/backdrop.dart';
 import '../../models/rol_usuario.dart';
+import 'catalogo_paquetes.dart';
 import 'servicios_contratados_repository.dart';
 import 'servicios_repository.dart';
 
@@ -23,8 +24,6 @@ class _ServiciosPageState extends State<ServiciosPage> {
   late final _contratados = ServiciosContratadosRepository(
     KoLineFirebase.firestore,
   ).observarDelCliente(widget.uid);
-
-  String _pesos(int centavos) => '${(centavos / 100).toStringAsFixed(2)} MXN';
 
   Future<void> _solicitar(PaqueteInternet paquete) async {
     final resultado = await showDialog<bool>(
@@ -101,42 +100,23 @@ class _ServiciosPageState extends State<ServiciosPage> {
                 if (paquetes == null) return const LinearProgressIndicator();
                 if (paquetes.isEmpty)
                   return const Text('Aún no hay paquetes disponibles.');
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    for (final paquete in paquetes)
-                      Card(
-                        child: Padding(
-                          padding: const EdgeInsets.all(16),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                paquete.nombre,
-                                style: Theme.of(context).textTheme.titleMedium,
-                              ),
-                              Text(paquete.descripcion),
-                              Text(
-                                '${paquete.bajadaMbps} Mbps de bajada · ${paquete.subidaMbps} Mbps de subida',
-                              ),
-                              Text(
-                                '${_pesos(paquete.precioMensualCentavos)} al mes',
-                              ),
-                              Text(
-                                'Instalación · ${_pesos(paquete.costoInstalacionCentavos)}',
-                              ),
-                              if (esCliente) ...[
-                                const SizedBox(height: 12),
-                                FilledButton(
+                return Padding(
+                  padding: const EdgeInsets.only(top: 12),
+                  child: CuadriculaPaquetes(
+                    tarjetas: [
+                      for (final paquete in paquetes)
+                        TarjetaPaquete(
+                          nombre: paquete.nombre,
+                          paquete: paquete,
+                          accion: esCliente
+                              ? FilledButton(
                                   onPressed: () => _solicitar(paquete),
                                   child: const Text('Solicitar instalación'),
-                                ),
-                              ],
-                            ],
-                          ),
+                                )
+                              : null,
                         ),
-                      ),
-                  ],
+                    ],
+                  ),
                 );
               },
             ),

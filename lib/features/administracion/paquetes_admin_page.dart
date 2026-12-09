@@ -2,6 +2,9 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/firebase/koline_firebase.dart';
+import '../../core/theme/app_colors.dart';
+import '../../core/widgets/backdrop.dart';
+import '../servicios/catalogo_paquetes.dart';
 import '../servicios/servicios_repository.dart';
 
 class PaquetesAdminPage extends StatefulWidget {
@@ -37,47 +40,64 @@ class _PaquetesAdminPageState extends State<PaquetesAdminPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Administración · Paquetes')),
-      body: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-        stream: _paquetes,
-        builder: (context, snapshot) {
-          if (snapshot.hasError) {
-            return const Center(
-              child: Text('No se pudo consultar el catálogo.'),
-            );
-          }
-          final documentos = snapshot.data?.docs;
-          if (documentos == null)
-            return const Center(child: CircularProgressIndicator());
-          if (documentos.isEmpty)
-            return const Center(child: Text('Aún no hay paquetes.'));
-          return ListView(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
-            children: [
-              for (final doc in documentos)
-                ListTile(
-                  title: Text(doc.data()['nombre']?.toString() ?? doc.id),
-                  subtitle: Text(
-                    PaqueteInternet.desdeFirestore(doc.id, doc.data()) == null
-                        ? 'Revisar precios, velocidades o descripción'
-                        : doc.data()['activo'] == true
-                        ? 'Activo'
-                        : 'Inactivo',
-                  ),
-                  trailing: IconButton(
-                    tooltip: 'Editar paquete',
-                    onPressed: () => _editar(doc),
-                    icon: const Icon(Icons.edit_outlined),
-                  ),
+      appBar: AppBar(
+        backgroundColor: panel,
+        title: const Text('Administración · Paquetes'),
+      ),
+      body: Backdrop(
+        child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+          stream: _paquetes,
+          builder: (context, snapshot) {
+            if (snapshot.hasError) {
+              return const Center(
+                child: Text('No se pudo consultar el catálogo.'),
+              );
+            }
+            final documentos = snapshot.data?.docs;
+            if (documentos == null) {
+              return const Center(child: CircularProgressIndicator());
+            }
+            if (documentos.isEmpty) {
+              return const Center(child: Text('Aún no hay paquetes.'));
+            }
+            return ListView(
+              padding: const EdgeInsets.fromLTRB(20, 24, 20, 96),
+              children: [
+                CuadriculaPaquetes(
+                  tarjetas: [
+                    for (final documento in documentos) _tarjeta(documento),
+                  ],
                 ),
-            ],
-          );
-        },
+              ],
+            );
+          },
+        ),
       ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: _editar,
+        backgroundColor: cyan,
+        foregroundColor: navy,
         icon: const Icon(Icons.add),
         label: const Text('Nuevo paquete'),
+      ),
+    );
+  }
+
+  Widget _tarjeta(QueryDocumentSnapshot<Map<String, dynamic>> doc) {
+    final datos = doc.data();
+    final paquete = PaqueteInternet.desdeFirestore(doc.id, datos);
+    return TarjetaPaquete(
+      nombre: paquete?.nombre ?? datos['nombre']?.toString() ?? doc.id,
+      paquete: paquete,
+      estado: paquete == null
+          ? 'Requiere revisión'
+          : datos['activo'] == true
+          ? 'Activo'
+          : 'Inactivo',
+      accion: OutlinedButton.icon(
+        onPressed: () => _editar(doc),
+        icon: const Icon(Icons.edit_outlined),
+        label: const Text('Editar paquete'),
       ),
     );
   }
