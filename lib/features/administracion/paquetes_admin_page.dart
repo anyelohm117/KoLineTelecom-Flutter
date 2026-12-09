@@ -7,6 +7,42 @@ import '../../core/widgets/backdrop.dart';
 import '../servicios/catalogo_paquetes.dart';
 import '../servicios/servicios_repository.dart';
 
+const _paquetesSugeridos = [
+  (
+    id: 'koline-esencial-30',
+    nombre: 'Esencial 30',
+    descripcion: 'Para navegar, estudiar y usar redes sociales.',
+    bajada: 30,
+    subida: 10,
+    mensualidad: 29900,
+  ),
+  (
+    id: 'koline-conecta-75',
+    nombre: 'Conecta 75',
+    descripcion: 'Para videollamadas y entretenimiento en varios dispositivos.',
+    bajada: 75,
+    subida: 25,
+    mensualidad: 39900,
+  ),
+  (
+    id: 'koline-plus-150',
+    nombre: 'Plus 150',
+    descripcion:
+        'Para hogares con teletrabajo, juegos y video en alta definición.',
+    bajada: 150,
+    subida: 50,
+    mensualidad: 54900,
+  ),
+  (
+    id: 'koline-ultra-300',
+    nombre: 'Ultra 300',
+    descripcion: 'Para hogares con varios dispositivos y uso intensivo.',
+    bajada: 300,
+    subida: 100,
+    mensualidad: 74900,
+  ),
+];
+
 class PaquetesAdminPage extends StatefulWidget {
   const PaquetesAdminPage({super.key});
 
@@ -19,6 +55,53 @@ class _PaquetesAdminPageState extends State<PaquetesAdminPage> {
     'paquetes_internet',
   );
   late final _paquetes = _coleccion.snapshots();
+
+  bool _agregandoSugeridos = false;
+
+  Future<void> _agregarSugeridos() async {
+    if (_agregandoSugeridos) return;
+    setState(() => _agregandoSugeridos = true);
+    try {
+      final creados = await KoLineFirebase.firestore.runTransaction((tx) async {
+        final faltantes = <int>[];
+        for (var i = 0; i < _paquetesSugeridos.length; i++) {
+          final documento = _coleccion.doc(_paquetesSugeridos[i].id);
+          if (!(await tx.get(documento)).exists) faltantes.add(i);
+        }
+
+        for (final i in faltantes) {
+          final paquete = _paquetesSugeridos[i];
+          tx.set(_coleccion.doc(paquete.id), {
+            'nombre': paquete.nombre,
+            'descripcion': paquete.descripcion,
+            'bajadaMbps': paquete.bajada,
+            'subidaMbps': paquete.subida,
+            'precioMensualCentavos': paquete.mensualidad,
+            'costoInstalacionCentavos': 60000,
+            'activo': false,
+          });
+        }
+        return faltantes.length;
+      });
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            creados == 0
+                ? 'Los paquetes sugeridos ya están en el catálogo.'
+                : 'Paquetes agregados como inactivos: $creados.',
+          ),
+        ),
+      );
+    } on FirebaseException {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('No se pudieron agregar los paquetes.')),
+      );
+    } finally {
+      if (mounted) setState(() => _agregandoSugeridos = false);
+    }
+  }
 
   void _editar([QueryDocumentSnapshot<Map<String, dynamic>>? documento]) {
     showDialog<void>(
@@ -57,12 +140,28 @@ class _PaquetesAdminPageState extends State<PaquetesAdminPage> {
             if (documentos == null) {
               return const Center(child: CircularProgressIndicator());
             }
-            if (documentos.isEmpty) {
-              return const Center(child: Text('Aún no hay paquetes.'));
-            }
+            final ids = documentos.map((doc) => doc.id).toSet();
+            final faltanSugeridos = _paquetesSugeridos.any(
+              (paquete) => !ids.contains(paquete.id),
+            );
             return ListView(
               padding: const EdgeInsets.fromLTRB(20, 24, 20, 96),
               children: [
+                if (faltanSugeridos) ...[
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: OutlinedButton.icon(
+                      onPressed: _agregandoSugeridos ? null : _agregarSugeridos,
+                      icon: const Icon(Icons.playlist_add),
+                      label: Text(
+                        _agregandoSugeridos
+                            ? 'Guardando…'
+                            : 'Agregar paquetes sugeridos como inactivos',
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                ],
                 CuadriculaPaquetes(
                   tarjetas: [
                     for (final documento in documentos) _tarjeta(documento),
