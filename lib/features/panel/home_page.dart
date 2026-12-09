@@ -48,6 +48,17 @@ class _HomePageState extends State<HomePage> {
     KoLineFirebase.firestore,
   ).observarActivos();
 
+  late final _invitacionesPendientes = KoLineFirebase.firestore
+      .collection('invitaciones_usuarios')
+      .where('estado', isEqualTo: 'pendiente')
+      .snapshots()
+      .map((resultado) => resultado.size);
+  late final _instalacionesPorProgramar = KoLineFirebase.firestore
+      .collection('instalaciones')
+      .where('estado', isEqualTo: 'solicitada')
+      .snapshots()
+      .map((resultado) => resultado.size);
+
   static const _indiceClientes = 4;
 
   static const _destinosBase = [
@@ -318,24 +329,7 @@ class _HomePageState extends State<HomePage> {
 
     if (selected == 1) {
       if (widget.rol == RolUsuario.admin) {
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const _Heading('Administración', 'Cuentas y catálogo de paquetes'),
-            const SizedBox(height: 12),
-            FilledButton.icon(
-              onPressed: () => go(context, const UsuariosAdminPage()),
-              icon: const Icon(Icons.people_outline),
-              label: const Text('Usuarios'),
-            ),
-            const SizedBox(height: 12),
-            FilledButton.icon(
-              onPressed: () => go(context, const PaquetesAdminPage()),
-              icon: const Icon(Icons.wifi),
-              label: const Text('Paquetes'),
-            ),
-          ],
-        );
+        return _administracion();
       }
       if (widget.rol == RolUsuario.cliente) {
         return CuentaCliente(
@@ -501,12 +495,191 @@ class _HomePageState extends State<HomePage> {
       ],
     );
   }
+
+  Widget _administracion() {
+    final tema = Theme.of(context).textTheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const _Heading(
+          'Administración',
+          'Gestiona las cuentas, el catálogo y las instalaciones.',
+        ),
+        const SizedBox(height: 24),
+        Text('Pendientes', style: tema.titleLarge),
+        const SizedBox(height: 12),
+        _PanelTiles(
+          minWidth: 250,
+          maxColumns: 2,
+          children: [
+            _IndicadorAdmin(
+              icono: Icons.mark_email_unread_outlined,
+              titulo: 'Invitaciones por aceptar',
+              contador: _invitacionesPendientes,
+            ),
+            _IndicadorAdmin(
+              icono: Icons.pending_actions_outlined,
+              titulo: 'Instalaciones por programar',
+              contador: _instalacionesPorProgramar,
+            ),
+          ],
+        ),
+        const SizedBox(height: 28),
+        Text('Gestión', style: tema.titleLarge),
+        const SizedBox(height: 12),
+        _PanelTiles(
+          minWidth: 265,
+          children: [
+            _AccesoAdmin(
+              icono: Icons.manage_accounts_outlined,
+              titulo: 'Usuarios e invitaciones',
+              detalle: 'Consulta las cuentas y registra nuevas invitaciones.',
+              onTap: () => go(context, const UsuariosAdminPage()),
+            ),
+            _AccesoAdmin(
+              icono: Icons.wifi,
+              titulo: 'Paquetes de internet',
+              detalle: 'Administra precios, velocidades y disponibilidad.',
+              onTap: () => go(context, const PaquetesAdminPage()),
+            ),
+            _AccesoAdmin(
+              icono: Icons.event_note_outlined,
+              titulo: 'Solicitudes de instalación',
+              detalle: 'Programa visitas y activa los servicios instalados.',
+              onTap: () => go(
+                context,
+                BandejaInstalacionesPage(
+                  uid: widget.uid,
+                  puedeRegularizar: true,
+                ),
+              ),
+            ),
+            _AccesoAdmin(
+              icono: Icons.groups_outlined,
+              titulo: 'Clientes',
+              detalle: 'Abre las fichas y consulta sus servicios contratados.',
+              onTap: () => setState(() => selected = _indiceClientes),
+            ),
+            _AccesoAdmin(
+              icono: Icons.add_link,
+              titulo: 'Asignar paquete',
+              detalle: 'Da de alta un servicio para un cliente registrado.',
+              onTap: () => go(context, const AsignarServicioPage()),
+            ),
+            _AccesoAdmin(
+              icono: Icons.receipt_long_outlined,
+              titulo: 'Tickets',
+              detalle: 'Consulta reportes y revisa el estado de atención.',
+              onTap: () => setState(() => selected = 2),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class _IndicadorAdmin extends StatelessWidget {
+  const _IndicadorAdmin({
+    required this.icono,
+    required this.titulo,
+    required this.contador,
+  });
+
+  final IconData icono;
+  final String titulo;
+  final Stream<int> contador;
+
+  @override
+  Widget build(BuildContext context) {
+    return StreamBuilder<int>(
+      stream: contador,
+      builder: (context, snapshot) => _Metric(
+        icon: icono,
+        title: titulo,
+        value: snapshot.hasError
+            ? 'No disponible'
+            : snapshot.data?.toString() ?? 'Cargando…',
+      ),
+    );
+  }
+}
+
+class _AccesoAdmin extends StatelessWidget {
+  const _AccesoAdmin({
+    required this.icono,
+    required this.titulo,
+    required this.detalle,
+    required this.onTap,
+  });
+
+  final IconData icono;
+  final String titulo;
+  final String detalle;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final tema = Theme.of(context).textTheme;
+    return Card(
+      margin: EdgeInsets.zero,
+      elevation: 0,
+      color: panel,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(18),
+        side: const BorderSide(color: Colors.white24),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(18),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(12),
+                  color: cyan.withValues(alpha: .12),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.all(9),
+                  child: Icon(icono, color: cyan, size: 22),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(titulo, style: tema.titleMedium),
+                    const SizedBox(height: 5),
+                    Text(
+                      detalle,
+                      style: tema.bodySmall?.copyWith(color: Colors.white70),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              const Icon(Icons.chevron_right, color: cyan, size: 18),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class _PanelTiles extends StatelessWidget {
-  const _PanelTiles({required this.minWidth, required this.children});
+  const _PanelTiles({
+    required this.minWidth,
+    required this.children,
+    this.maxColumns = 3,
+  });
 
   final double minWidth;
+  final int maxColumns;
   final List<Widget> children;
 
   @override
@@ -515,7 +688,10 @@ class _PanelTiles extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, constraints) {
         final width = constraints.maxWidth;
-        final columns = ((width + gap) / (minWidth + gap)).floor().clamp(1, 3);
+        final columns = ((width + gap) / (minWidth + gap)).floor().clamp(
+          1,
+          maxColumns,
+        );
         final tileWidth = ((width - gap * (columns - 1)) / columns)
             .floorToDouble();
         return Wrap(
