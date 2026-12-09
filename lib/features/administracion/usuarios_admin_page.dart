@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/firebase/koline_firebase.dart';
+import '../../core/theme/app_colors.dart';
 import '../../models/rol_usuario.dart';
 import '../acceso/invitaciones_repository.dart';
 import '../servicios/servicios_contratados_repository.dart';
@@ -91,22 +92,188 @@ class _ClientesAdminSectionState extends State<ClientesAdminSection> {
             style: Theme.of(context).textTheme.headlineSmall,
           ),
         ),
-        Expanded(child: _ListaUsuarios(stream: _clientes, soloClientes: true)),
+        Expanded(
+          child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+            stream: _clientes,
+            builder: (context, snapshot) {
+              if (snapshot.hasError) {
+                return const Center(
+                  child: Text('No se pudieron cargar los clientes.'),
+                );
+              }
+              final clientes = snapshot.data?.docs.toList();
+              if (clientes == null) {
+                return const Center(child: CircularProgressIndicator());
+              }
+              if (clientes.isEmpty) {
+                return const Center(
+                  child: Text('Aún no hay clientes registrados.'),
+                );
+              }
+              clientes.sort(
+                (a, b) =>
+                    _nombreCliente(a)
+                        .toLowerCase()
+                        .compareTo(_nombreCliente(b).toLowerCase()),
+              );
+              return _TarjetasClientes(clientes: clientes);
+            },
+          ),
+        ),
       ],
     );
   }
 }
 
+String _nombreCliente(QueryDocumentSnapshot<Map<String, dynamic>> cliente) {
+  final nombre = cliente.data()['nombre'];
+  return nombre is String && nombre.trim().isNotEmpty
+      ? nombre.trim()
+      : 'Nombre pendiente';
+}
+
+void _abrirServiciosCliente(
+  BuildContext context,
+  QueryDocumentSnapshot<Map<String, dynamic>> cliente,
+) {
+  Navigator.of(context).push<void>(
+    MaterialPageRoute(
+      builder: (_) => _ServiciosClientePage(
+        uid: cliente.id,
+        nombre: _nombreCliente(cliente),
+      ),
+    ),
+  );
+}
+
+class _TarjetasClientes extends StatelessWidget {
+  const _TarjetasClientes({required this.clientes});
+
+  final List<QueryDocumentSnapshot<Map<String, dynamic>>> clientes;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        const margen = 25.0;
+        const espacio = 16.0;
+        final ancho = constraints.maxWidth - margen * 2;
+        final columnas = ancho >= 3 * 280 + 2 * espacio
+            ? 3
+            : ancho >= 2 * 280 + espacio
+            ? 2
+            : 1;
+        final anchoTarjeta = (ancho - (columnas - 1) * espacio) / columnas;
+        return ListView.builder(
+          padding: const EdgeInsets.fromLTRB(margen, 20, margen, 25),
+          itemCount: (clientes.length + columnas - 1) ~/ columnas,
+          itemBuilder: (context, fila) {
+            final inicio = fila * columnas;
+            return Padding(
+              padding: const EdgeInsets.only(bottom: espacio),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  for (final cliente
+                      in clientes.skip(inicio).take(columnas)) ...[
+                    if (cliente != clientes[inicio])
+                      const SizedBox(width: espacio),
+                    SizedBox(
+                      width: anchoTarjeta,
+                      child: _TarjetaCliente(
+                        cliente: cliente,
+                        onTap: () => _abrirServiciosCliente(context, cliente),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+}
+
+class _TarjetaCliente extends StatelessWidget {
+  const _TarjetaCliente({required this.cliente, required this.onTap});
+
+  final QueryDocumentSnapshot<Map<String, dynamic>> cliente;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final datos = cliente.data();
+    final nombre = _nombreCliente(cliente);
+    final correo = datos['correo']?.toString().trim();
+    final iniciales = nombre
+        .split(RegExp(r'\s+'))
+        .take(2)
+        .map((palabra) => palabra.characters.first.toUpperCase())
+        .join();
+    final tema = Theme.of(context).textTheme;
+    return Card(
+      margin: EdgeInsets.zero,
+      color: panel,
+      elevation: 0,
+      clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: const BorderSide(color: Colors.white24),
+      ),
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(18),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              ExcludeSemantics(
+                child: CircleAvatar(
+                  radius: 23,
+                  backgroundColor: cyan.withValues(alpha: .14),
+                  foregroundColor: cyan,
+                  child: Text(
+                    iniciales,
+                    style: const TextStyle(fontWeight: FontWeight.bold),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 14),
+              Text(nombre, style: tema.titleMedium),
+              const SizedBox(height: 4),
+              Text(
+                correo == null || correo.isEmpty ? 'Correo pendiente' : correo,
+                style: tema.bodyMedium?.copyWith(color: Colors.white70),
+              ),
+              const SizedBox(height: 16),
+              const Divider(height: 1, color: Colors.white24),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Ver servicios',
+                      style: tema.labelLarge?.copyWith(color: cyan),
+                    ),
+                  ),
+                  const Icon(Icons.chevron_right, size: 20, color: cyan),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _ListaUsuarios extends StatelessWidget {
-  const _ListaUsuarios({
-    required this.stream,
-    this.invitaciones = false,
-    this.soloClientes = false,
-  });
+  const _ListaUsuarios({required this.stream, this.invitaciones = false});
 
   final Stream<QuerySnapshot<Map<String, dynamic>>> stream;
   final bool invitaciones;
-  final bool soloClientes;
 
   @override
   Widget build(BuildContext context) {
@@ -133,11 +300,7 @@ class _ListaUsuarios extends StatelessWidget {
             if (documentos.isEmpty)
               ListTile(
                 title: Text(
-                  invitaciones
-                      ? 'Aún no hay invitaciones.'
-                      : soloClientes
-                      ? 'Aún no hay clientes registrados.'
-                      : 'Aún no hay clientes, técnicos o empleados registrados.',
+                  invitaciones ? 'Aún no hay invitaciones.' : 'Aún no hay clientes, técnicos o empleados registrados.',
                 ),
               ),
             for (final documento in documentos)
@@ -158,24 +321,13 @@ class _ListaUsuarios extends StatelessWidget {
                   ].join(' · '),
                 ),
                 onTap: !invitaciones && documento.data()['rol'] == 'cliente'
-                    ? () => Navigator.of(context).push<void>(
-                        MaterialPageRoute(
-                          builder: (_) => _ServiciosClientePage(
-                            uid: documento.id,
-                            nombre:
-                                documento.data()['nombre'] as String? ??
-                                'Servicios del cliente',
-                          ),
-                        ),
-                      )
+                    ? () => _abrirServiciosCliente(context, documento)
                     : null,
-                trailing: soloClientes
-                    ? const Icon(Icons.chevron_right)
-                    : Text(switch (documento.data()['rol']) {
-                        'tecnico' => 'Técnico',
-                        'empleado' => 'Empleado',
-                        _ => 'Cliente',
-                      }),
+                trailing: Text(switch (documento.data()['rol']) {
+                  'tecnico' => 'Técnico',
+                  'empleado' => 'Empleado',
+                  _ => 'Cliente',
+                }),
               ),
           ],
         );
