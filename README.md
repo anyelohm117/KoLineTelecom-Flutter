@@ -41,8 +41,10 @@ En Firebase Console, confirma que Correo electrónico/contraseña está habilita
 en el proyecto `kolinetelecom`. Usa una cuenta de prueba.
 
 1. En la pantalla de acceso, elige **Regístrate aquí**.
-   Crea una cuenta y confirma que aparece en **Authentication → Usuarios**.
-2. Confirma que el registro abre el panel. Recarga la app y verifica que la
+   Registra primero una invitación para ese correo. Crea la cuenta y confirma
+   que aparece en **Authentication → Usuarios**.
+2. Verifica el correo y confirma que el panel se abre al aceptar la invitación.
+   Recarga la app y verifica que la
    sesión se restaura.
 3. En el menú de la cuenta, elige **Mi perfil** para editar tus datos. Luego
    elige **Cerrar sesión** y confirma que se abre el formulario de acceso.
@@ -71,7 +73,7 @@ y añade el bloque de tickets antes de publicar.
    nombre guardado en **Mi perfil**.
    Con una cuenta autorizada en Firebase Console, asigna `rol: admin` y
    `rol: tecnico` a las cuentas de personal. Conserva `cliente` en la cuenta
-   del titular. El alta también está disponible desde el panel administrativo.
+   del titular. Invita las cuentas nuevas desde el panel administrativo.
 2. Con un paquete activo, entra como administrador y abre **Asignar paquete a
    cliente**. Selecciona a un cliente, el paquete y el técnico, escribe el
    domicilio y activa el servicio.
@@ -115,31 +117,26 @@ prueba y verifica que otra cuenta cliente no pueda consultarla. Una solicitud
 de instalación y la activación del servicio son operaciones separadas. El
 administrador activa el servicio desde el panel una vez confirmada la instalación.
 
-## Alta de usuarios desde Administración
+## Invitaciones desde Administración en Spark
 
-El panel **Administración → Usuarios → Nuevo usuario** permite crear clientes
-y empleados. La función `crearUsuario` verifica el rol del administrador
-en Firestore, crea la cuenta en Authentication y guarda el perfil en
-`usuarios/{uid}`. La app solicita un correo para definir la contraseña.
-Si falla el envío, se puede reintentar desde el formulario sin repetir el alta.
+1. Publica `firestore.rules` en el proyecto `kolinetelecom`. Conserva las
+   reglas de otras colecciones que hayas añadido en Firebase Console.
+2. Con el acceso por correo y contraseña habilitado, entra con una cuenta que
+   ya tenga `rol: admin` en su perfil. Abre **Administración → Usuarios →
+   Nuevo usuario**, escribe el nombre y correo, elige **Cliente** o **Empleado**
+   y guarda. La invitación aparecerá como **Pendiente**.
+3. Indícale a la persona que abra la app y seleccione **Regístrate aquí**.
+   Debe usar el correo invitado, elegir su contraseña y confirmar el correo
+   de verificación enviado por Firebase Authentication.
+4. Tras confirmarlo, pulsa **Ya verifiqué mi correo**. La invitación debe
+   mostrar **Aceptada**, y el usuario debe ver el rol asignado en su panel.
 
-Para el despliegue necesitas Firebase CLI, Node.js 22 y un proyecto en el
-plan Blaze. Desde la raíz del repositorio:
-
-```powershell
-npm --prefix functions ci
-firebase deploy --only "functions:crearUsuario,firestore:rules" --project kolinetelecom
-```
-
-En Firebase Authentication debe estar habilitado el acceso por correo y
-contraseña. Inicia sesión con una cuenta que ya tenga `rol: admin` en su
-perfil. Crea un cliente y un empleado con correos de prueba, define las
-contraseñas mediante los enlaces y confirma que cada cuenta ve su rol.
-Verifica que el cliente nuevo aparezca en **Asignar paquete a cliente**.
-
-La función conserva el UID reservado cuando se reintenta un alta y rechaza
-cuentas con correo previo ajenas a esa alta. Los registros de alta quedan
-en `altas_usuarios`, accesible desde el backend o la consola de Firebase.
+Las invitaciones se guardan bajo `invitaciones_usuarios/{correo}` y se canjean
+una vez. Firestore valida el correo verificado y crea el perfil al aceptar
+la invitación en la misma transacción. Los perfiles que ya existen conservan
+su rol y acceso. Guardar una invitación registra la autorización; el correo
+de verificación se envía cuando la persona se registra. El flujo usa
+Authentication y Firestore, disponibles en Spark.
 
 ## Colaboración
 

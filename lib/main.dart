@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import 'core/theme/app_theme.dart';
+import 'features/acceso/acceso_invitado.dart';
 import 'features/acceso/login_page.dart';
 import 'features/panel/home_page.dart';
 import 'features/perfil/data/perfil_repository_firestore.dart';
@@ -78,7 +79,10 @@ class _KoLineAppState extends State<KoLineApp> {
                   )
                 : usuario == null
                 ? const LoginPage()
-                : PanelAutenticado(user: usuario),
+                : AccesoInvitado(
+                    usuario: usuario,
+                    panel: PanelAutenticado(user: usuario),
+                  ),
           ),
         );
       },

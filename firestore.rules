@@ -71,6 +71,63 @@ service cloud.firestore {
       return request.auth != null;
     }
 
+    function tienePerfil() {
+      return autenticado()
+        && exists(/databases/$(database)/documents/usuarios/$(request.auth.uid));
+    }
+
+    function correoVerificado(correo) {
+      return autenticado() && request.auth.token.email_verified == true
+        && request.auth.token.email is string
+        && request.auth.token.email.lower() == correo;
+    }
+
+    function invitacionValida(correo) {
+      let datos = request.resource.data;
+      let campos = ['correo', 'nombre', 'rol', 'creadaPorUid', 'creadaEn', 'estado'];
+      return datos.keys().hasAll(campos) && datos.keys().hasOnly(campos)
+        && datos.correo == correo && correo == correo.lower()
+        && correo.size() <= 254 && correo.matches('^[^@ /]+@[^@ /]+[.][^@ /]+$')
+        && datos.nombre is string && datos.nombre.size() >= 2 && datos.nombre.size() <= 150
+        && datos.rol in ['cliente', 'empleado']
+        && datos.creadaPorUid == request.auth.uid
+        && datos.creadaEn == request.time && datos.estado == 'pendiente';
+    }
+
+    function invitacionCanjeada(uid, correo) {
+      let ruta = /databases/$(database)/documents/invitaciones_usuarios/$(correo);
+      let antes = get(ruta).data;
+      let despues = getAfter(ruta).data;
+      let perfil = request.resource.data;
+      return antes.estado == 'pendiente'
+        && despues.estado == 'aceptada' && despues.aceptadaPorUid == uid
+        && despues.aceptadaEn == request.time
+        && perfil.nombre == antes.nombre && perfil.rol == antes.rol
+        && perfil.correoContacto == perfil.correo;
+    }
+
+    function vinculaPerfilNuevo() {
+      let ruta = /databases/$(database)/documents/usuarios/$(request.auth.uid);
+      let perfil = getAfter(ruta).data;
+      return !exists(ruta) && perfil.creadoEn == request.time
+        && perfil.rol == resource.data.rol
+        && perfil.nombre == resource.data.nombre
+        && perfil.correo == request.auth.token.email;
+    }
+
+    match /invitaciones_usuarios/{correo} {
+      allow get: if tieneRol('admin') || correoVerificado(correo);
+      allow list: if tieneRol('admin');
+      allow create: if tieneRol('admin') && invitacionValida(correo);
+      allow update: if correoVerificado(correo) && resource.data.estado == 'pendiente'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(
+          ['estado', 'aceptadaPorUid', 'aceptadaEn'])
+        && request.resource.data.estado == 'aceptada'
+        && request.resource.data.aceptadaPorUid == request.auth.uid
+        && request.resource.data.aceptadaEn == request.time
+        && vinculaPerfilNuevo();
+    }
+
     function perfilValido() {
       let datos = request.resource.data;
       let campos = ['rol', 'nombre', 'correo', 'correoContacto', 'creadoEn', 'actualizadoEn'];
@@ -108,27 +165,28 @@ service cloud.firestore {
     }
 
     match /roles/{rolId} {
-      allow read: if autenticado();
+      allow read: if tienePerfil();
     }
 
     match /usuarios/{uid} {
       allow read: if esTitular(uid)
         || (tieneRol('admin') && resource.data.rol in ['cliente', 'tecnico', 'empleado']);
-      allow create: if esTitular(uid) && perfilValido()
-        && request.resource.data.rol == 'cliente'
-        && request.resource.data.creadoEn == request.time;
+      allow create: if esTitular(uid) && request.auth.token.email is string
+        && correoVerificado(request.auth.token.email.lower()) && perfilValido()
+        && request.resource.data.creadoEn == request.time
+        && invitacionCanjeada(uid, request.auth.token.email.lower());
       allow update: if esTitular(uid) && perfilValido()
         && request.resource.data.rol == resource.data.rol
         && request.resource.data.creadoEn == resource.data.get('creadoEn', request.time);
     }
 
     match /paquetes_internet/{paqueteId} {
-      allow read: if autenticado() && resource.data.activo == true;
+      allow read: if tienePerfil() && resource.data.activo == true;
     }
 
     match /instalaciones/{instalacionId} {
-      allow read: if autenticado() && resource.data.usuarioUid == request.auth.uid;
-      allow create: if autenticado() && instalacionValida();
+      allow read: if tienePerfil() && resource.data.usuarioUid == request.auth.uid;
+      allow create: if tienePerfil() && instalacionValida();
     }
 
     function clienteCoincide(uid, nombre) {
@@ -161,7 +219,7 @@ service cloud.firestore {
 
     match /servicios/{servicioId} {
       allow read: if tieneRol('admin')
-        || (autenticado() && resource.data.clienteUid == request.auth.uid)
+        || (tienePerfil() && resource.data.clienteUid == request.auth.uid)
         || tecnicoAsignado(resource.data);
       allow create: if tieneRol('admin') && servicioValido();
     }
@@ -171,7 +229,8 @@ service cloud.firestore {
     }
 
     match /usuarios/{uid}/tickets/{ticketId} {
-      allow read: if esTitular(uid) || tieneRol('admin') || tecnicoAutor(resource.data);
+      allow read: if (esTitular(uid) && tienePerfil())
+        || tieneRol('admin') || tecnicoAutor(resource.data);
       allow create: if autenticado() && ticketValido(ticketId, uid);
       allow update: if (
           tieneRol('admin') || (tecnicoAutor(resource.data)

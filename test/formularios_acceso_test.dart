@@ -11,7 +11,7 @@ void main() {
     await tester.tap(boton);
     await tester.pumpAndSettle();
 
-    expect(find.textContaining('Escribe tu nombre, un correo válido'), findsOneWidget);
+    expect(find.textContaining('Escribe un correo válido'), findsOneWidget);
   });
 
   testWidgets('El acceso exige correo y contraseña', (tester) async {

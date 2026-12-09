@@ -33,6 +33,3 @@ android/**/GeneratedPluginRegistrant.java
 .env.*
 !.env.example
 # pubspec.lock se versiona: es una aplicación, no un paquete.
-
-# Dependencias de Cloud Functions
-/functions/node_modules/

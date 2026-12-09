@@ -26,7 +26,8 @@ class PerfilRepositoryFirestore implements PerfilRepository {
       nombre: datos?['nombre'] as String? ?? nombre,
       correo: datos?['correoContacto'] as String? ?? correo,
     );
-    if (datos == null || !datos.containsKey('creadoEn')) {
+    if (datos == null) return null;
+    if (!datos.containsKey('creadoEn')) {
       await _guardar(perfil, completar: true);
     }
     return perfil;
@@ -47,13 +48,13 @@ class PerfilRepositoryFirestore implements PerfilRepository {
     return _firestore.runTransaction<void>((transaccion) async {
       final actual = await transaccion.get(_documento);
       final datos = actual.data();
-      if (completar && (datos?.containsKey('creadoEn') ?? false)) return;
+      if (datos == null) throw StateError('No hay un perfil activo.');
+      if (completar && datos.containsKey('creadoEn')) return;
       transaccion.set(_documento, {
         'nombre': perfil.nombre,
         'correo': _usuario.email ?? '',
         'correoContacto': perfil.correo,
-        if (!actual.exists) 'rol': 'cliente',
-        if (!(datos?.containsKey('creadoEn') ?? false))
+        if (!datos.containsKey('creadoEn'))
           'creadoEn': FieldValue.serverTimestamp(),
         'actualizadoEn': FieldValue.serverTimestamp(),
       }, SetOptions(merge: true));
