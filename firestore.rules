@@ -14,20 +14,57 @@ service cloud.firestore {
       return texto is string && texto.size() > 0;
     }
 
-    function ticketValido(ticketId) {
+    function rolDe(uid) {
+      return get(/databases/$(database)/documents/usuarios/$(uid)).data.rol;
+    }
+
+    function tieneRol(rol) {
+      return autenticado() && rolDe(request.auth.uid) == rol;
+    }
+
+    function idValido(id) {
+      return id is string && id.matches('^[A-Za-z0-9_-]+$');
+    }
+
+    function servicioDe(id) {
+      return get(/databases/$(database)/documents/servicios/$(id)).data;
+    }
+
+    function tecnicoAsignado(servicio) {
+      return tieneRol('tecnico') && request.auth.uid in servicio.tecnicosAsignados;
+    }
+
+    function puedeReportar(servicio) {
+      return tieneRol('admin') || tecnicoAsignado(servicio);
+    }
+
+    function coincideServicio(datos, uid) {
+      let servicio = servicioDe(datos.servicioId);
+      return servicio.clienteUid == uid && servicio.estado == 'activo'
+        && datos.paqueteId == servicio.paqueteId
+        && datos.paqueteNombre == servicio.paqueteNombre
+        && datos.cliente == servicio.clienteNombre
+        && puedeReportar(servicio);
+    }
+
+    function ticketValido(ticketId, uid) {
       let datos = request.resource.data;
       let campos = [
-        'folio', 'cliente', 'asunto', 'descripcion',
-        'categoria', 'estado', 'fechaCreacion'
+        'folio', 'cliente', 'asunto', 'descripcion', 'categoria', 'estado',
+        'fechaCreacion', 'clienteUid', 'servicioId', 'paqueteId',
+        'paqueteNombre', 'creadoPorUid', 'creadoPorRol'
       ];
       return datos.keys().hasAll(campos) && datos.keys().hasOnly(campos)
         && datos.folio == 'TK-' + ticketId
-        && textoValido(datos.cliente)
-        && textoValido(datos.asunto)
-        && textoValido(datos.descripcion)
+        && datos.clienteUid == uid && idValido(datos.servicioId)
+        && datos.creadoPorUid == request.auth.uid
+        && datos.creadoPorRol in ['admin', 'tecnico']
+        && tieneRol(datos.creadoPorRol)
+        && textoValido(datos.asunto) && datos.asunto.size() <= 150
+        && textoValido(datos.descripcion) && datos.descripcion.size() <= 2000
         && datos.categoria in ['sinServicio', 'lentitud', 'otro']
-        && datos.estado == 'abierto'
-        && datos.fechaCreacion is timestamp;
+        && datos.estado == 'abierto' && datos.fechaCreacion == request.time
+        && coincideServicio(datos, uid);
     }
 
     function autenticado() {
@@ -75,7 +112,8 @@ service cloud.firestore {
     }
 
     match /usuarios/{uid} {
-      allow get: if esTitular(uid);
+      allow read: if esTitular(uid)
+        || (tieneRol('admin') && resource.data.rol in ['cliente', 'tecnico']);
       allow create: if esTitular(uid) && perfilValido()
         && request.resource.data.rol == 'cliente'
         && request.resource.data.creadoEn == request.time;
@@ -93,10 +131,52 @@ service cloud.firestore {
       allow create: if autenticado() && instalacionValida();
     }
 
+    function clienteCoincide(uid, nombre) {
+      let cliente = get(/databases/$(database)/documents/usuarios/$(uid)).data;
+      return cliente.rol == 'cliente' && cliente.nombre == nombre;
+    }
+
+    function asignacionTecnicaValida(tecnicos) {
+      return tecnicos is list && (tecnicos.size() == 0
+        || (tecnicos.size() == 1 && idValido(tecnicos[0])
+          && rolDe(tecnicos[0]) == 'tecnico'));
+    }
+
+    function servicioValido() {
+      let datos = request.resource.data;
+      let campos = [
+        'clienteUid', 'clienteNombre', 'paqueteId', 'paqueteNombre',
+        'domicilio', 'estado', 'tecnicosAsignados', 'activadoEn'
+      ];
+      return datos.keys().hasAll(campos) && datos.keys().hasOnly(campos)
+        && idValido(datos.clienteUid) && textoValido(datos.clienteNombre)
+        && idValido(datos.paqueteId) && textoValido(datos.paqueteNombre)
+        && datos.domicilio is string
+        && datos.domicilio.size() >= 5 && datos.domicilio.size() <= 300
+        && datos.estado == 'activo' && datos.activadoEn == request.time
+        && clienteCoincide(datos.clienteUid, datos.clienteNombre)
+        && paqueteDisponible(datos.paqueteId, datos.paqueteNombre)
+        && asignacionTecnicaValida(datos.tecnicosAsignados);
+    }
+
+    match /servicios/{servicioId} {
+      allow read: if tieneRol('admin')
+        || (autenticado() && resource.data.clienteUid == request.auth.uid)
+        || tecnicoAsignado(resource.data);
+      allow create: if tieneRol('admin') && servicioValido();
+    }
+
+    function tecnicoAutor(datos) {
+      return tieneRol('tecnico') && datos.creadoPorUid == request.auth.uid;
+    }
+
     match /usuarios/{uid}/tickets/{ticketId} {
-      allow read: if esTitular(uid);
-      allow create: if esTitular(uid) && ticketValido(ticketId);
-      allow update: if esTitular(uid)
+      allow read: if esTitular(uid) || tieneRol('admin') || tecnicoAutor(resource.data);
+      allow create: if autenticado() && ticketValido(ticketId, uid);
+      allow update: if (
+          tieneRol('admin') || (tecnicoAutor(resource.data)
+            && tecnicoAsignado(servicioDe(resource.data.servicioId)))
+        )
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['estado'])
         && estadoValido(request.resource.data.estado);
     }

@@ -1,11 +1,23 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../models/ticket.dart';
+import '../../models/rol_usuario.dart';
+import '../servicios/servicios_contratados_repository.dart';
 import '../../providers/ticket_provider.dart';
 
 class TicketFormPage extends StatefulWidget {
-  const TicketFormPage({super.key});
+  const TicketFormPage({
+    super.key,
+    required this.servicio,
+    required this.uid,
+    required this.rol,
+  });
+
+  final ServicioContratado servicio;
+  final String uid;
+  final RolUsuario rol;
 
   @override
   State<TicketFormPage> createState() => _TicketFormPageState();
@@ -14,7 +26,12 @@ class TicketFormPage extends StatefulWidget {
 class _TicketFormPageState extends State<TicketFormPage> {
   final _formKey = GlobalKey<FormState>();
 
-  final _clienteController = TextEditingController();
+  late final _id = FirebaseFirestore.instance
+      .collection('usuarios')
+      .doc(widget.servicio.clienteUid)
+      .collection('tickets')
+      .doc()
+      .id;
   final _asuntoController = TextEditingController();
   final _descripcionController = TextEditingController();
 
@@ -22,7 +39,6 @@ class _TicketFormPageState extends State<TicketFormPage> {
 
   @override
   void dispose() {
-    _clienteController.dispose();
     _asuntoController.dispose();
     _descripcionController.dispose();
     super.dispose();
@@ -35,17 +51,20 @@ class _TicketFormPageState extends State<TicketFormPage> {
       return;
     }
 
-    final ahora = DateTime.now();
-    final id = ahora.microsecondsSinceEpoch.toString();
-
     final ticket = Ticket(
-      id: id,
-      folio: 'TK-$id',
-      cliente: _clienteController.text.trim(),
+      id: _id,
+      folio: 'TK-$_id',
+      cliente: widget.servicio.clienteNombre,
+      clienteUid: widget.servicio.clienteUid,
+      servicioId: widget.servicio.id,
+      paqueteId: widget.servicio.paqueteId,
+      paqueteNombre: widget.servicio.paqueteNombre,
+      creadoPorUid: widget.uid,
+      creadoPorRol: widget.rol.name,
       asunto: _asuntoController.text.trim(),
       descripcion: _descripcionController.text.trim(),
       categoria: _categoria,
-      fechaCreacion: ahora,
+      fechaCreacion: DateTime.now(),
     );
 
     final guardado = await provider.registrar(ticket);
@@ -53,13 +72,11 @@ class _TicketFormPageState extends State<TicketFormPage> {
     if (!mounted) return;
 
     if (guardado) {
-      Navigator.pop(context, true);
+      Navigator.pop(context, ticket.folio);
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(
-            provider.error ?? 'No se pudo guardar el ticket.',
-          ),
+          content: Text(provider.error ?? 'No se pudo guardar el ticket.'),
         ),
       );
     }
@@ -70,9 +87,7 @@ class _TicketFormPageState extends State<TicketFormPage> {
     final estadoTickets = context.watch<TicketProvider>();
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Nuevo ticket'),
-      ),
+      appBar: AppBar(title: const Text('Nuevo reporte')),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(20),
         child: Form(
@@ -80,38 +95,29 @@ class _TicketFormPageState extends State<TicketFormPage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              TextFormField(
-                controller: _clienteController,
-                decoration: const InputDecoration(
-                  labelText: 'Cliente',
-                ),
-                validator: (valor) =>
-                    valor == null || valor.trim().isEmpty
-                        ? 'Completa este campo'
-                        : null,
-              ),
+              Text('Cliente · ${widget.servicio.clienteNombre}'),
+              Text('Paquete · ${widget.servicio.paqueteNombre}'),
+              Text('Domicilio · ${widget.servicio.domicilio}'),
               const SizedBox(height: 16),
               TextFormField(
                 controller: _asuntoController,
-                decoration: const InputDecoration(
-                  labelText: 'Asunto',
-                ),
-                validator: (valor) =>
-                    valor == null || valor.trim().isEmpty
-                        ? 'Completa este campo'
-                        : null,
+                maxLength: 150,
+                enabled: !estadoTickets.cargando,
+                decoration: const InputDecoration(labelText: 'Asunto'),
+                validator: (valor) => valor == null || valor.trim().isEmpty
+                    ? 'Completa este campo'
+                    : null,
               ),
               const SizedBox(height: 16),
               TextFormField(
                 controller: _descripcionController,
+                maxLength: 2000,
+                enabled: !estadoTickets.cargando,
                 maxLines: 4,
-                decoration: const InputDecoration(
-                  labelText: 'Descripción',
-                ),
-                validator: (valor) =>
-                    valor == null || valor.trim().isEmpty
-                        ? 'Completa este campo'
-                        : null,
+                decoration: const InputDecoration(labelText: 'Descripción'),
+                validator: (valor) => valor == null || valor.trim().isEmpty
+                    ? 'Completa este campo'
+                    : null,
               ),
               const SizedBox(height: 16),
               const Text('Categoría'),
@@ -146,9 +152,7 @@ class _TicketFormPageState extends State<TicketFormPage> {
                 child: FilledButton(
                   onPressed: estadoTickets.cargando ? null : _guardar,
                   child: Text(
-                    estadoTickets.cargando
-                        ? 'Guardando...'
-                        : 'Guardar ticket',
+                    estadoTickets.cargando ? 'Guardando...' : 'Guardar reporte',
                   ),
                 ),
               ),

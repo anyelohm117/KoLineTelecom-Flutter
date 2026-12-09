@@ -11,14 +11,13 @@ import 'features/perfil/data/perfil_repository_firestore.dart';
 import 'features/perfil/data/perfil_repository_local.dart';
 import 'features/perfil/perfil_controller.dart';
 import 'firebase_options.dart';
+import 'models/rol_usuario.dart';
 import 'providers/ticket_provider.dart';
 import 'repositories/ticket_repository_firestore.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await Firebase.initializeApp(
-    options: DefaultFirebaseOptions.currentPlatform,
-  );
+  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
   runApp(const KoLineApp());
 }
 
@@ -74,12 +73,12 @@ class _KoLineAppState extends State<KoLineApp> {
                     ),
                   )
                 : snapshot.connectionState == ConnectionState.waiting
-                    ? const Scaffold(
-                        body: Center(child: CircularProgressIndicator()),
-                      )
-                    : usuario == null
-                        ? const LoginPage()
-                        : PanelAutenticado(user: usuario),
+                ? const Scaffold(
+                    body: Center(child: CircularProgressIndicator()),
+                  )
+                : usuario == null
+                ? const LoginPage()
+                : PanelAutenticado(user: usuario),
           ),
         );
       },
@@ -108,10 +107,10 @@ class _PanelAutenticadoState extends State<PanelAutenticado> {
       stream: _perfil,
       builder: (context, snapshot) {
         final rol = switch (snapshot.data?.data()?['rol']) {
-          'admin' => 'Admin',
-          'tecnico' => 'Técnico',
-          'empleado' => 'Empleado',
-          _ => 'Cliente',
+          'admin' => RolUsuario.admin,
+          'tecnico' => RolUsuario.tecnico,
+          'empleado' => RolUsuario.empleado,
+          _ => RolUsuario.cliente,
         };
         return HomePage(
           uid: widget.user.uid,

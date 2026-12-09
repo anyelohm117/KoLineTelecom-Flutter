@@ -10,10 +10,12 @@ import 'widgets/ticket_card.dart';
 
 class TicketsScreen extends StatefulWidget {
   final bool embedded;
+  final bool puedeCambiarEstado;
 
   const TicketsScreen({
     super.key,
     this.embedded = false,
+    this.puedeCambiarEstado = true,
   });
 
   @override
@@ -32,9 +34,13 @@ class _TicketsScreenState extends State<TicketsScreen> {
   }
 
   void _abrirDetalle(String ticketId) {
+    final provider = context.read<TicketProvider>();
     Navigator.of(context).push<void>(
       MaterialPageRoute<void>(
-        builder: (_) => TicketDetalleScreen(ticketId: ticketId),
+        builder: (_) => ChangeNotifierProvider.value(
+          value: provider,
+          child: TicketDetalleScreen(ticketId: ticketId),
+        ),
       ),
     );
   }
@@ -44,10 +50,7 @@ class _TicketsScreenState extends State<TicketsScreen> {
     _controller.limpiarFiltros();
   }
 
-  Future<void> _cambiarEstado(
-    String id,
-    EstadoTicket nuevoEstado,
-  ) async {
+  Future<void> _cambiarEstado(String id, EstadoTicket nuevoEstado) async {
     final provider = context.read<TicketProvider>();
     final guardado = await provider.cambiarEstado(id, nuevoEstado);
 
@@ -78,10 +81,7 @@ class _TicketsScreenState extends State<TicketsScreen> {
           children: [
             const Text(
               'Tickets',
-              style: TextStyle(
-                fontSize: 25,
-                fontWeight: FontWeight.w800,
-              ),
+              style: TextStyle(fontSize: 25, fontWeight: FontWeight.w800),
             ),
             const SizedBox(height: 5),
             const Text(
@@ -159,8 +159,7 @@ class _TicketsScreenState extends State<TicketsScreen> {
               const Padding(
                 padding: EdgeInsets.symmetric(vertical: 32),
                 child: Text(
-                  'Todavía no hay tickets registrados. '
-                  'Puedes crear uno desde las acciones del panel.',
+                  'Todavía no hay tickets registrados.',
                   textAlign: TextAlign.center,
                 ),
               )
@@ -184,7 +183,8 @@ class _TicketsScreenState extends State<TicketsScreen> {
                   TicketCard(
                     ticket: ticket,
                     onTap: () => _abrirDetalle(ticket.id),
-                    onCambiarEstado: provider.cargando
+                    onCambiarEstado:
+                        provider.cargando || !widget.puedeCambiarEstado
                         ? null
                         : (estado) => _cambiarEstado(ticket.id, estado),
                   ),

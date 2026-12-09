@@ -53,37 +53,47 @@ class ServiciosRepository {
   final CollectionReference<Map<String, dynamic>> _instalaciones;
 
   Stream<List<PaqueteInternet>> observarPaquetes() {
-    return _paquetes.where('activo', isEqualTo: true).snapshots().map(
-      (query) {
-        final paquetes = query.docs.map(PaqueteInternet.fromDocument).toList();
-        paquetes.sort((a, b) =>
-            a.precioMensualCentavos.compareTo(b.precioMensualCentavos));
-        return paquetes;
-      },
-    );
+    return observarCatalogo(_paquetes);
+  }
+
+  static Stream<List<PaqueteInternet>> observarCatalogo(
+    CollectionReference<Map<String, dynamic>> paquetes,
+  ) {
+    return paquetes.where('activo', isEqualTo: true).snapshots().map((query) {
+      final paquetes = query.docs.map(PaqueteInternet.fromDocument).toList();
+      paquetes.sort(
+        (a, b) => a.precioMensualCentavos.compareTo(b.precioMensualCentavos),
+      );
+      return paquetes;
+    });
   }
 
   Stream<List<Instalacion>> observarInstalaciones() {
-    return _instalaciones.where('usuarioUid', isEqualTo: uid).snapshots().map(
-      (query) {
-        final solicitudes = query.docs.map((documento) {
-          final datos = documento.data();
-          return Instalacion(
-            datos['paqueteNombre'] as String,
-            datos['estado'] as String,
-            (datos['creadaEn'] as Timestamp?)?.toDate(),
-          );
-        }).toList();
-        solicitudes.sort((a, b) =>
-            (b.creadaEn?.millisecondsSinceEpoch ?? 0).compareTo(
-              a.creadaEn?.millisecondsSinceEpoch ?? 0,
-            ));
-        return solicitudes;
-      },
-    );
+    return _instalaciones.where('usuarioUid', isEqualTo: uid).snapshots().map((
+      query,
+    ) {
+      final solicitudes = query.docs.map((documento) {
+        final datos = documento.data();
+        return Instalacion(
+          datos['paqueteNombre'] as String,
+          datos['estado'] as String,
+          (datos['creadaEn'] as Timestamp?)?.toDate(),
+        );
+      }).toList();
+      solicitudes.sort(
+        (a, b) => (b.creadaEn?.millisecondsSinceEpoch ?? 0).compareTo(
+          a.creadaEn?.millisecondsSinceEpoch ?? 0,
+        ),
+      );
+      return solicitudes;
+    });
   }
 
-  Future<void> solicitar(PaqueteInternet paquete, String domicilio, String telefono) async {
+  Future<void> solicitar(
+    PaqueteInternet paquete,
+    String domicilio,
+    String telefono,
+  ) async {
     await _instalaciones.add({
       'usuarioUid': uid,
       'paqueteId': paquete.id,

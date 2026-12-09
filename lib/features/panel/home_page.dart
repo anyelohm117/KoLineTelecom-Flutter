@@ -5,18 +5,20 @@ import '../../core/navigation/app_navigation.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/widgets/accent_button.dart';
 import '../../core/widgets/backdrop.dart';
+import '../../models/rol_usuario.dart';
 import '../../providers/ticket_provider.dart';
 import '../acceso/password_page.dart';
 import '../perfil/perfil_controller.dart';
 import '../perfil/perfil_screen.dart';
-import '../tickets/ticket_form_page.dart';
+import '../servicios/asignar_servicio_page.dart';
+import '../tickets/reportes_page.dart';
 import '../servicios/servicios_page.dart';
 
 import '../consulta_tickets/tickets_screen.dart';
 
 class HomePage extends StatefulWidget {
   final String uid;
-  final String rol;
+  final RolUsuario rol;
   final String? nombreCuenta;
   final String? correoCuenta;
   final Future<void> Function()? onCerrarSesion;
@@ -142,7 +144,7 @@ class _HomePageState extends State<HomePage> {
                         const SizedBox(height: 25),
                         Center(
                           child: Text(
-                            widget.rol.toUpperCase(),
+                            widget.rol.etiqueta.toUpperCase(),
                             style: const TextStyle(
                               color: cyan,
                               fontWeight: FontWeight.bold,
@@ -264,7 +266,10 @@ class _HomePageState extends State<HomePage> {
     // Tickets y cambio de estado.
     // Consulta, búsqueda, filtros y detalle de Vielka.
     if (selected == 2) {
-      return const TicketsScreen(embedded: true);
+      if (widget.rol.puedeReportar) {
+        return ReportesPage(uid: widget.uid, rol: widget.rol, embedded: true);
+      }
+      return const TicketsScreen(embedded: true, puedeCambiarEstado: false);
     }
 
     if (selected == 1) {
@@ -277,7 +282,7 @@ class _HomePageState extends State<HomePage> {
             child: ListTile(
               leading: const Icon(Icons.account_circle_outlined, color: cyan),
               title: Text(nombre ?? 'Mi perfil'),
-              subtitle: Text([widget.rol, if (correo != null) correo].join(' · ')),
+              subtitle: Text([widget.rol.etiqueta, if (correo != null) correo].join(' · ')),
               trailing: const Icon(Icons.chevron_right),
               onTap: _abrirPerfil,
             ),
@@ -292,7 +297,7 @@ class _HomePageState extends State<HomePage> {
       children: [
         _Heading(
           nombre == null ? 'Bienvenido a KoLine' : 'Hola, $nombre',
-          'Panel · ${widget.rol}'
+          'Panel · ${widget.rol.etiqueta}'
           ' • KoLine Telecom',
         ),
         const SizedBox(height: 10),
@@ -367,14 +372,21 @@ class _HomePageState extends State<HomePage> {
                     icon: const Icon(Icons.wifi),
                     label: const Text('Paquetes e instalaciones'),
                   ),
-                  OutlinedButton.icon(
-                    onPressed: () => go(
-                      context,
-                      const TicketFormPage(),
+                  if (widget.rol.puedeReportar)
+                    OutlinedButton.icon(
+                      onPressed: () => go(
+                        context,
+                        ReportesPage(uid: widget.uid, rol: widget.rol),
+                      ),
+                      icon: const Icon(Icons.add),
+                      label: const Text('Nuevo reporte'),
                     ),
-                    icon: const Icon(Icons.add),
-                    label: const Text('Nuevo ticket'),
-                  ),
+                  if (widget.rol == RolUsuario.admin)
+                    OutlinedButton.icon(
+                      onPressed: () => go(context, const AsignarServicioPage()),
+                      icon: const Icon(Icons.person_add_alt_1),
+                      label: const Text('Asignar paquete a cliente'),
+                    ),
                   OutlinedButton.icon(
                     onPressed: _abrirPerfil,
                     icon: const Icon(Icons.person_outline),

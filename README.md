@@ -67,15 +67,25 @@ firebase deploy --only firestore:rules --project kolinetelecom
 Si el proyecto ya tiene reglas para otras colecciones, conserva sus bloques
 y añade el bloque de tickets antes de publicar.
 
-1. Inicia sesión con una cuenta de prueba, crea un ticket y comprueba que
-   aparece en el listado.
-2. Recarga la aplicación y confirma que el ticket se conserva. Cambia su estado
-   y recarga de nuevo para comprobar que el cambio también se conserva.
-3. Inicia sesión con otra cuenta y confirma que el ticket anterior no aparece.
-   En el simulador de reglas, verifica que el segundo UID recibe una denegación
-   al intentar leer o actualizar la ruta del ticket de la primera cuenta.
-4. Verifica el documento en la pestaña **Datos** de Firestore dentro de
-   `usuarios/{uid}/tickets`.
+1. Registra cuentas de prueba. Entra con cada una y confirma que tenga un
+   nombre guardado en **Mi perfil**.
+   Con una cuenta autorizada en Firebase Console, asigna `rol: admin` y
+   `rol: tecnico` a las cuentas de personal. Conserva `cliente` en la cuenta
+   del titular. El alta de la cuenta se hace con el registro existente de Auth.
+2. Con un paquete activo, entra como administrador y abre **Asignar paquete a
+   cliente**. Selecciona a un cliente, el paquete y el técnico, escribe el
+   domicilio y activa el servicio.
+3. Como técnico asignado, elige al cliente y su servicio en **Nuevo reporte**.
+   Registra la falla y abre su detalle. Confirma que aparecen el folio, el
+   paquete y el rol de quien lo registró.
+4. Entra como cliente y comprueba que su ticket aparece en **Tickets**.
+   Comprueba que otra cuenta cliente no puede abrirlo y que un técnico ajeno
+   al servicio no puede levantar un reporte para ese cliente.
+5. Confirma que el documento se guardó bajo `usuarios/{uid}/tickets` y que
+   `clienteUid` y `creadoPorUid` identifican cuentas distintas.
+
+Los tickets anteriores se conservan para su consulta. La selección por servicio
+usa los tickets vinculados al servicio a partir de este flujo.
 
 ## Estructura de Cloud Firestore
 
@@ -83,24 +93,27 @@ y añade el bloque de tickets antes de publicar.
 | --- | --- |
 | `roles/{rol}` | `nombre`. Los IDs admitidos son `admin`, `cliente`, `tecnico`, `empleado`. |
 | `usuarios/{uid}` | `nombre`, `correo` de Authentication, `correoContacto`, `rol`, `creadoEn` y `actualizadoEn`. |
-| `usuarios/{uid}/tickets/{id}` | `folio`, `cliente`, `asunto`, `descripcion`, `categoria`, `estado` y `fechaCreacion`. |
+| `servicios/{id}` | `clienteUid`, `clienteNombre`, `paqueteId`, `paqueteNombre`, `domicilio`, `estado`, `tecnicosAsignados` y `activadoEn`. |
+| `usuarios/{uid}/tickets/{id}` | `folio`, `cliente`, `clienteUid`, `servicioId`, `paqueteId`, `paqueteNombre`, `creadoPorUid`, `creadoPorRol`, `asunto`, `descripcion`, `categoria`, `estado` y `fechaCreacion`. |
 | `paquetes_internet/{id}` | `nombre`, `descripcion`, `bajadaMbps`, `subidaMbps`, `precioMensualCentavos`, `costoInstalacionCentavos` y `activo`. |
 | `instalaciones/{id}` | `usuarioUid`, `paqueteId`, `paqueteNombre`, `domicilio`, `telefono`, `estado` y `creadaEn`. |
 
 Los nuevos perfiles reciben `cliente`. Una cuenta con permisos de
 administración en Firebase puede cambiar el rol de un perfil desde la consola.
-Los roles guardados se muestran en la app, y las reglas conservan el acceso por
-titular para los tickets y las instalaciones.
+Los clientes consultan sus propios tickets e instalaciones. El administrador
+puede activar servicios y levantar reportes. El técnico puede levantar reportes
+en servicios asignados y consultar los que registró. El empleado no puede
+levantar reportes.
 
 Para cargar un paquete desde Firebase Console, usa un ID con letras, números,
 guiones o guiones bajos, velocidades enteras expresadas en Mbps, importes
 enteros en centavos de MXN y `activo` de tipo booleano. Actívalo cuando el
 precio, las velocidades y el costo estén confirmados.
 
-Para verificar el flujo, publica las reglas y entra con dos cuentas de prueba.
-Comprueba que el perfil persiste al recargar. Con un paquete activo, solicita
-una instalación con datos de prueba y confirma que solo la primera cuenta
-puede consultarla. Repite la prueba con los tickets.
+Para probar instalaciones, solicita una desde la cuenta cliente con datos de
+prueba y verifica que otra cuenta cliente no pueda consultarla. Una solicitud
+de instalación y la activación del servicio son operaciones separadas. El
+administrador activa el servicio desde el panel una vez confirmada la instalación.
 
 ## Colaboración
 
