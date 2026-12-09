@@ -6,6 +6,7 @@ import '../../core/theme/app_colors.dart';
 import '../../models/rol_usuario.dart';
 import '../acceso/invitaciones_repository.dart';
 import '../servicios/servicios_contratados_repository.dart';
+import '../servicios/servicios_repository.dart';
 
 class UsuariosAdminPage extends StatefulWidget {
   const UsuariosAdminPage({super.key});
@@ -347,9 +348,39 @@ class _ServiciosClientePage extends StatefulWidget {
 }
 
 class _ServiciosClientePageState extends State<_ServiciosClientePage> {
-  late final _servicios = ServiciosContratadosRepository(
+  late final _repositorio = ServiciosContratadosRepository(
     KoLineFirebase.firestore,
-  ).observarDelCliente(widget.uid);
+  );
+  late final _servicios = _repositorio.observarDelCliente(widget.uid);
+  bool _cambiandoPaquete = false;
+
+  Future<void> _editarPaquete(ServicioContratado servicio) async {
+    setState(() => _cambiandoPaquete = true);
+    try {
+      final paquete = await showDialog<PaqueteInternet>(
+        context: context,
+        builder: (_) => _CambiarPaqueteDialog(servicio: servicio),
+      );
+      if (!mounted || paquete == null) return;
+      await _repositorio.cambiarPaquete(servicio: servicio, paquete: paquete);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('Paquete actualizado.')));
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            error is StateError
+                ? error.message
+                : 'No se pudo cambiar el paquete. Intenta de nuevo.',
+          ),
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _cambiandoPaquete = false);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -380,12 +411,93 @@ class _ServiciosClientePageState extends State<_ServiciosClientePage> {
                   leading: const Icon(Icons.wifi),
                   title: Text(servicio.paqueteNombre),
                   subtitle: Text(servicio.domicilio),
-                  trailing: Text(servicio.activo ? 'Activo' : 'Inactivo'),
+                  trailing: servicio.activo
+                      ? IconButton(
+                          tooltip: 'Cambiar paquete',
+                          onPressed: _cambiandoPaquete
+                              ? null
+                              : () => _editarPaquete(servicio),
+                          icon: const Icon(Icons.edit_outlined),
+                        )
+                      : const Text('Inactivo'),
                 ),
             ],
           );
         },
       ),
+    );
+  }
+}
+
+class _CambiarPaqueteDialog extends StatefulWidget {
+  const _CambiarPaqueteDialog({required this.servicio});
+
+  final ServicioContratado servicio;
+
+  @override
+  State<_CambiarPaqueteDialog> createState() => _CambiarPaqueteDialogState();
+}
+
+class _CambiarPaqueteDialogState extends State<_CambiarPaqueteDialog> {
+  late final _catalogo = ServiciosRepository.observarCatalogo(
+    KoLineFirebase.firestore.collection('paquetes_internet'),
+  ).first;
+  PaqueteInternet? _seleccion;
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<List<PaqueteInternet>>(
+      future: _catalogo,
+      builder: (context, snapshot) {
+        final paquetes = snapshot.data
+            ?.where((paquete) => paquete.id != widget.servicio.paqueteId)
+            .toList();
+        return AlertDialog(
+          title: const Text('Cambiar paquete'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Paquete actual: ${widget.servicio.paqueteNombre}'),
+              const SizedBox(height: 16),
+              if (snapshot.hasError)
+                const Text('No se pudo cargar el catálogo de paquetes.')
+              else if (paquetes == null)
+                const LinearProgressIndicator()
+              else if (paquetes.isEmpty)
+                const Text('No hay otro paquete activo disponible.')
+              else
+                DropdownButtonFormField<PaqueteInternet>(
+                  isExpanded: true,
+                  decoration: const InputDecoration(labelText: 'Nuevo paquete'),
+                  items: [
+                    for (final paquete in paquetes)
+                      DropdownMenuItem(
+                        value: paquete,
+                        child: Text(
+                          paquete.nombre,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                  ],
+                  onChanged: (valor) => setState(() => _seleccion = valor),
+                ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: const Text('Cancelar'),
+            ),
+            FilledButton(
+              onPressed: _seleccion == null
+                  ? null
+                  : () => Navigator.of(context).pop(_seleccion),
+              child: const Text('Guardar cambio'),
+            ),
+          ],
+        );
+      },
     );
   }
 }

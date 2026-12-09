@@ -333,11 +333,20 @@ service cloud.firestore {
         || tecnicoAsignado(resource.data);
       allow create: if (tieneRol('admin') && servicioValido())
         || (puedeAtenderInstalaciones() && servicioDeInstalacionValido(servicioId));
-      allow update: if tieneRol('admin')
-        && resource.data.get('instalacionId', null) == null
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['instalacionId'])
-        && idValido(request.resource.data.instalacionId)
-        && instalacionCerradaEnOperacion(servicioId, request.resource.data);
+      allow update: if tieneRol('admin') && (
+        (
+          resource.data.get('instalacionId', null) == null
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['instalacionId'])
+          && idValido(request.resource.data.instalacionId)
+          && instalacionCerradaEnOperacion(servicioId, request.resource.data)
+        ) || (
+          resource.data.estado == 'activo'
+          && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['paqueteId', 'paqueteNombre'])
+          && idValido(request.resource.data.paqueteId)
+          && paqueteDisponible(request.resource.data.paqueteId, request.resource.data.paqueteNombre)
+        )
+      );
     }
 
     function tecnicoAutor(datos) {

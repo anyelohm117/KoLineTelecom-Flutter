@@ -90,15 +90,53 @@ class ServiciosContratadosRepository {
     required String domicilio,
     PerfilOperativo? tecnico,
   }) async {
-    await _servicios.add({
-      'clienteUid': cliente.uid,
-      'clienteNombre': cliente.nombre,
-      'paqueteId': paquete.id,
-      'paqueteNombre': paquete.nombre,
-      'domicilio': domicilio,
-      'estado': 'activo',
-      'tecnicosAsignados': [if (tecnico != null) tecnico.uid],
-      'activadoEn': FieldValue.serverTimestamp(),
+    final serviciosDelCliente = await _servicios
+        .where('clienteUid', isEqualTo: cliente.uid)
+        .get(const GetOptions(source: Source.server));
+    if (serviciosDelCliente.docs.any(
+      (doc) => doc.data()['estado'] == 'activo',
+    )) {
+      throw StateError('El cliente ya tiene un paquete activo.');
+    }
+
+    final referencia = _servicios.doc('manual_${cliente.uid}');
+    await _servicios.firestore.runTransaction((transaccion) async {
+      if ((await transaccion.get(referencia)).exists) {
+        throw StateError('El cliente ya tiene un servicio asignado.');
+      }
+      transaccion.set(referencia, {
+        'clienteUid': cliente.uid,
+        'clienteNombre': cliente.nombre,
+        'paqueteId': paquete.id,
+        'paqueteNombre': paquete.nombre,
+        'domicilio': domicilio,
+        'estado': 'activo',
+        'tecnicosAsignados': [if (tecnico != null) tecnico.uid],
+        'activadoEn': FieldValue.serverTimestamp(),
+      });
+    });
+  }
+
+  Future<void> cambiarPaquete({
+    required ServicioContratado servicio,
+    required PaqueteInternet paquete,
+  }) async {
+    final referencia = _servicios.doc(servicio.id);
+    await _servicios.firestore.runTransaction((transaccion) async {
+      final datos = (await transaccion.get(referencia)).data();
+      if (datos == null || datos['estado'] != 'activo') {
+        throw StateError('El servicio ya no está activo.');
+      }
+      if (datos['paqueteId'] != servicio.paqueteId ||
+          datos['paqueteNombre'] != servicio.paqueteNombre) {
+        throw StateError(
+          'El paquete cambió. Abre el servicio e intenta de nuevo.',
+        );
+      }
+      transaccion.update(referencia, {
+        'paqueteId': paquete.id,
+        'paqueteNombre': paquete.nombre,
+      });
     });
   }
 }
