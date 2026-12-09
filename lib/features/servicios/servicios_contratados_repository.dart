@@ -61,6 +61,16 @@ class ServiciosContratadosRepository {
     });
   }
 
+  Stream<List<ServicioContratado>> observarActivos() {
+    return _servicios
+        .where('estado', isEqualTo: 'activo')
+        .snapshots()
+        .map(
+          (snapshot) =>
+              snapshot.docs.map(ServicioContratado.fromDocument).toList(),
+        );
+  }
+
   Future<List<PerfilOperativo>> perfiles(RolUsuario rol) async {
     final snapshot = await _usuarios.where('rol', isEqualTo: rol.name).get();
     final perfiles = snapshot.docs

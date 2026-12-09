@@ -87,6 +87,7 @@ class Instalacion {
     this.creadaEn,
     this.programadaPara,
     this.actualizadaEn,
+    this.servicioId,
   });
 
   final String id;
@@ -97,6 +98,7 @@ class Instalacion {
   final DateTime? creadaEn;
   final DateTime? programadaPara;
   final Timestamp? actualizadaEn;
+  final String? servicioId;
 
   String get etiquetaEstado => estado?.etiqueta ?? 'Estado por confirmar';
 
@@ -115,6 +117,7 @@ class Instalacion {
       creadaEn: (datos['creadaEn'] as Timestamp?)?.toDate(),
       programadaPara: (datos['programadaPara'] as Timestamp?)?.toDate(),
       actualizadaEn: datos['actualizadaEn'] as Timestamp?,
+      servicioId: datos['servicioId'] as String?,
     );
   }
 }
@@ -179,6 +182,9 @@ class ServiciosRepository {
     EstadoInstalacion estado, {
     DateTime? programadaPara,
   }) {
+    if (estado == EstadoInstalacion.completada) {
+      return _activarServicio(solicitud);
+    }
     final documento = _instalaciones.doc(solicitud.id);
     return _firestore.runTransaction((transaccion) async {
       final datos = (await transaccion.get(documento)).data();
@@ -193,6 +199,99 @@ class ServiciosRepository {
         'estado': estado.name,
         if (programadaPara != null)
           'programadaPara': Timestamp.fromDate(programadaPara),
+        'gestionadaPorUid': uid,
+        'actualizadaEn': FieldValue.serverTimestamp(),
+      });
+    });
+  }
+
+  Future<void> regularizar(Instalacion solicitud) async {
+    final instalacion = (await _instalaciones.doc(solicitud.id).get()).data();
+    if (instalacion == null) throw StateError('La solicitud ya no existe.');
+    if (instalacion['servicioId'] != null) return;
+
+    final servicios = _firestore.collection('servicios');
+    final candidatos = await servicios
+        .where('clienteUid', isEqualTo: instalacion['usuarioUid'])
+        .get();
+    final coincidencias = candidatos.docs
+        .where((doc) => _coincideServicio(doc.data(), instalacion))
+        .toList();
+    if (coincidencias.length > 1) {
+      throw StateError(
+        'Hay varios servicios activos para ese cliente, paquete y domicilio. '
+        'Revisa cuál corresponde a esta instalación.',
+      );
+    }
+    await _activarServicio(
+      solicitud,
+      servicioExistente: coincidencias.firstOrNull?.id,
+    );
+  }
+
+  bool _coincideServicio(
+    Map<String, dynamic> servicio,
+    Map<String, dynamic> instalacion,
+  ) {
+    return servicio['estado'] == 'activo' &&
+        servicio['instalacionId'] == null &&
+        servicio['clienteUid'] == instalacion['usuarioUid'] &&
+        servicio['paqueteId'] == instalacion['paqueteId'] &&
+        servicio['domicilio'] == instalacion['domicilio'];
+  }
+
+  Future<void> _activarServicio(
+    Instalacion solicitud, {
+    String? servicioExistente,
+  }) {
+    final instalacionRef = _instalaciones.doc(solicitud.id);
+    final servicioRef = _firestore
+        .collection('servicios')
+        .doc(servicioExistente ?? solicitud.id);
+    return _firestore.runTransaction((transaccion) async {
+      final datos = (await transaccion.get(instalacionRef)).data();
+      if (datos?['estado'] == 'completada' && datos?['servicioId'] != null) {
+        return;
+      }
+      if (datos == null ||
+          !['programada', 'completada'].contains(solicitud.estado?.name) ||
+          datos['estado'] != solicitud.estado?.name ||
+          datos['actualizadaEn'] != solicitud.actualizadaEn) {
+        throw StateError('La solicitud cambió. Revisa su estado.');
+      }
+
+      if (servicioExistente == null) {
+        final clienteUid = datos['usuarioUid'] as String;
+        final cliente = (await transaccion.get(
+          _firestore.collection('usuarios').doc(clienteUid),
+        )).data();
+        final nombre = cliente?['nombre'];
+        if (cliente?['rol'] != 'cliente' ||
+            nombre is! String ||
+            nombre.isEmpty) {
+          throw StateError('La cuenta del cliente no tiene un perfil válido.');
+        }
+        transaccion.set(servicioRef, {
+          'clienteUid': clienteUid,
+          'clienteNombre': nombre,
+          'paqueteId': datos['paqueteId'],
+          'paqueteNombre': datos['paqueteNombre'],
+          'domicilio': datos['domicilio'],
+          'estado': 'activo',
+          'tecnicosAsignados': <String>[],
+          'activadoEn': FieldValue.serverTimestamp(),
+          'instalacionId': solicitud.id,
+        });
+      } else {
+        final servicio = (await transaccion.get(servicioRef)).data();
+        if (servicio == null || !_coincideServicio(servicio, datos)) {
+          throw StateError('El servicio cambió. Revisa la instalación.');
+        }
+        transaccion.update(servicioRef, {'instalacionId': solicitud.id});
+      }
+      transaccion.update(instalacionRef, {
+        'estado': EstadoInstalacion.completada.name,
+        'servicioId': servicioRef.id,
         'gestionadaPorUid': uid,
         'actualizadaEn': FieldValue.serverTimestamp(),
       });

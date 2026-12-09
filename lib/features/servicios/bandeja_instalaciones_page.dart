@@ -5,9 +5,14 @@ import '../../core/firebase/koline_firebase.dart';
 import 'servicios_repository.dart';
 
 class BandejaInstalacionesPage extends StatefulWidget {
-  const BandejaInstalacionesPage({super.key, required this.uid});
+  const BandejaInstalacionesPage({
+    super.key,
+    required this.uid,
+    required this.puedeRegularizar,
+  });
 
   final String uid;
+  final bool puedeRegularizar;
 
   @override
   State<BandejaInstalacionesPage> createState() =>
@@ -100,8 +105,18 @@ class _BandejaInstalacionesPageState extends State<BandejaInstalacionesPage> {
     if (_atendiendo != null) return;
     setState(() => _atendiendo = solicitud.id);
     try {
-      await _repo.atender(solicitud, estado, programadaPara: fecha);
-      if (mounted) _avisar('Instalación actualizada · ${estado.etiqueta}');
+      if (solicitud.estado == EstadoInstalacion.completada) {
+        await _repo.regularizar(solicitud);
+      } else {
+        await _repo.atender(solicitud, estado, programadaPara: fecha);
+      }
+      if (mounted) {
+        _avisar(
+          estado == EstadoInstalacion.completada
+              ? 'Instalación completada y servicio activo.'
+              : 'Instalación actualizada · ${estado.etiqueta}',
+        );
+      }
     } on StateError catch (error) {
       if (mounted) _avisar(error.message);
     } on FirebaseException catch (error) {
@@ -224,7 +239,7 @@ class _BandejaInstalacionesPageState extends State<BandejaInstalacionesPage> {
                               EstadoInstalacion.completada,
                             )
                           : null,
-                      child: const Text('Completar'),
+                      child: const Text('Completar y activar'),
                     ),
                   TextButton(
                     onPressed: habilitada ? () => _cancelar(solicitud) : null,
@@ -233,6 +248,17 @@ class _BandejaInstalacionesPageState extends State<BandejaInstalacionesPage> {
                 ],
               ),
             ],
+            if (solicitud.estado == EstadoInstalacion.completada)
+              if (solicitud.servicioId != null)
+                const Text('Servicio vinculado')
+              else if (widget.puedeRegularizar)
+                OutlinedButton(
+                  onPressed: habilitada
+                      ? () =>
+                            _actualizar(solicitud, EstadoInstalacion.completada)
+                      : null,
+                  child: const Text('Vincular o activar servicio'),
+                ),
             if (_atendiendo == solicitud.id) const LinearProgressIndicator(),
           ],
         ),

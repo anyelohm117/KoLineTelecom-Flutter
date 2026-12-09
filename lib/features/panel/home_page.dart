@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/firebase/koline_firebase.dart';
 import '../../core/navigation/app_navigation.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/widgets/accent_button.dart';
@@ -16,6 +17,7 @@ import '../servicios/asignar_servicio_page.dart';
 import '../servicios/bandeja_instalaciones_page.dart';
 import '../tickets/reportes_page.dart';
 import '../servicios/servicios_page.dart';
+import '../servicios/servicios_contratados_repository.dart';
 
 import '../consulta_tickets/tickets_screen.dart';
 
@@ -41,6 +43,9 @@ class HomePage extends StatefulWidget {
 
 class _HomePageState extends State<HomePage> {
   int selected = 0;
+  late final _serviciosActivos = ServiciosContratadosRepository(
+    KoLineFirebase.firestore,
+  ).observarActivos();
 
   final items = const [
     (Icons.dashboard_outlined, 'Resumen'),
@@ -319,6 +324,15 @@ class _HomePageState extends State<HomePage> {
     }
 
     // Resumen con saludo personalizado.
+    final tickets = _Metric(
+      icon: Icons.support_agent,
+      title: 'Tickets registrados',
+      value: estadoTickets.cargando
+          ? 'Cargando…'
+          : estadoTickets.error != null
+              ? 'Error'
+              : estadoTickets.tickets.length.toString(),
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -327,46 +341,39 @@ class _HomePageState extends State<HomePage> {
           'Panel · ${widget.rol.etiqueta}'
           ' • KoLine Telecom',
         ),
-        const SizedBox(height: 10),
-        const Text(
-          'Tickets guardados en Firestore • los demás indicadores '
-          'son demostrativos',
-          style: TextStyle(
-            color: Colors.white54,
-            fontSize: 12,
-          ),
-        ),
         const SizedBox(height: 24),
-        Wrap(
-          spacing: 16,
-          runSpacing: 16,
-          children: [
-            const _Metric(
-              icon: Icons.people_outline,
-              title: 'Usuarios',
-              value: '—',
-            ),
-            _Metric(
-              icon: Icons.support_agent,
-              title: 'Tickets registrados',
-              value: estadoTickets.cargando
-                  ? 'Cargando...'
-                  : estadoTickets.error != null
-                      ? 'Error'
-                      : estadoTickets.tickets.length.toString(),
-            ),
-            const _Metric(
-              icon: Icons.wifi,
-              title: 'Servicios',
-              value: '—',
-            ),
-            const _Metric(
-              icon: Icons.monitor_heart_outlined,
-              title: 'Estado de red',
-              value: 'Sin conexión',
-            ),
-          ],
-        ),
+        if (widget.rol == RolUsuario.admin)
+          StreamBuilder<List<ServicioContratado>>(
+            stream: _serviciosActivos,
+            builder: (context, snapshot) {
+              final servicios = snapshot.data;
+              final clientes = servicios?.map((s) => s.clienteUid).toSet();
+              final estado = snapshot.hasError ? 'Error' : 'Cargando…';
+              return Wrap(
+                spacing: 16,
+                runSpacing: 16,
+                children: [
+                  _Metric(
+                    icon: Icons.people_outline,
+                    title: 'Clientes activos',
+                    value: snapshot.hasError
+                        ? estado
+                        : clientes?.length.toString() ?? estado,
+                  ),
+                  tickets,
+                  _Metric(
+                    icon: Icons.wifi,
+                    title: 'Servicios activos',
+                    value: snapshot.hasError
+                        ? estado
+                        : servicios?.length.toString() ?? estado,
+                  ),
+                ],
+              );
+            },
+          )
+        else
+          tickets,
         const SizedBox(height: 22),
         _Card(
           child: Column(
@@ -403,7 +410,10 @@ class _HomePageState extends State<HomePage> {
                     OutlinedButton.icon(
                       onPressed: () => go(
                         context,
-                        BandejaInstalacionesPage(uid: widget.uid),
+                        BandejaInstalacionesPage(
+                          uid: widget.uid,
+                          puedeRegularizar: widget.rol == RolUsuario.admin,
+                        ),
                       ),
                       icon: const Icon(Icons.event_note_outlined),
                       label: const Text('Solicitudes de instalación'),

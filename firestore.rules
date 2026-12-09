@@ -171,6 +171,7 @@ service cloud.firestore {
     match /usuarios/{uid} {
       allow read: if esTitular(uid)
         || (tieneRol('admin') && resource.data.rol in ['cliente', 'tecnico', 'empleado']);
+      allow get: if tieneRol('empleado') && resource.data.rol == 'cliente';
       allow create: if esTitular(uid) && request.auth.token.email is string
         && correoVerificado(request.auth.token.email.lower()) && perfilValido()
         && request.resource.data.creadoEn == request.time
@@ -227,17 +228,46 @@ service cloud.firestore {
           (antes.estado in ['solicitada', 'programada'] && despues.estado == 'programada'
             && despues.programadaPara is timestamp && despues.programadaPara > request.time)
           || (!cambios.hasAny(['programadaPara']) && (
-            (antes.estado == 'programada' && despues.estado == 'completada')
-            || (antes.estado in ['solicitada', 'programada'] && despues.estado == 'cancelada')
+            antes.estado in ['solicitada', 'programada'] && despues.estado == 'cancelada'
           ))
         );
+    }
+
+    function cierreInstalacionValido(instalacionId) {
+      let antes = resource.data;
+      let despues = request.resource.data;
+      return despues.diff(antes).affectedKeys().hasOnly(
+          ['estado', 'servicioId', 'gestionadaPorUid', 'actualizadaEn'])
+        && antes.get('servicioId', null) == null
+        && (antes.estado == 'programada'
+          || (antes.estado == 'completada' && tieneRol('admin')))
+        && despues.estado == 'completada'
+        && despues.gestionadaPorUid == request.auth.uid
+        && despues.actualizadaEn == request.time
+        && idValido(despues.servicioId)
+        && servicioVinculado(instalacionId, despues);
+    }
+
+    function servicioVinculado(instalacionId, instalacion) {
+      let servicio = getAfter(
+        /databases/$(database)/documents/servicios/$(instalacion.servicioId)).data;
+      return servicio.instalacionId == instalacionId
+        && coincideConInstalacion(servicio, instalacion);
+    }
+
+    function coincideConInstalacion(servicio, instalacion) {
+      return servicio.estado == 'activo'
+        && servicio.clienteUid == instalacion.usuarioUid
+        && servicio.paqueteId == instalacion.paqueteId
+        && servicio.domicilio == instalacion.domicilio;
     }
 
     match /instalaciones/{instalacionId} {
       allow read: if puedeAtenderInstalaciones()
         || (tienePerfil() && resource.data.usuarioUid == request.auth.uid);
       allow create: if tieneRol('cliente') && instalacionValida();
-      allow update: if puedeAtenderInstalaciones() && gestionInstalacionValida();
+      allow update: if puedeAtenderInstalaciones()
+        && (gestionInstalacionValida() || cierreInstalacionValido(instalacionId));
     }
 
     function clienteCoincide(uid, nombre) {
@@ -268,11 +298,46 @@ service cloud.firestore {
         && asignacionTecnicaValida(datos.tecnicosAsignados);
     }
 
+    function instalacionCerradaEnOperacion(servicioId, servicio) {
+      let ruta = /databases/$(database)/documents/instalaciones/$(servicio.instalacionId);
+      let antes = get(ruta).data;
+      let despues = getAfter(ruta).data;
+      return antes.get('servicioId', null) == null
+        && despues.servicioId == servicioId
+        && despues.estado == 'completada'
+        && despues.actualizadaEn == request.time
+        && despues.gestionadaPorUid == request.auth.uid
+        && coincideConInstalacion(servicio, antes);
+    }
+
+    function servicioDeInstalacionValido(servicioId) {
+      let datos = request.resource.data;
+      let campos = [
+        'clienteUid', 'clienteNombre', 'paqueteId', 'paqueteNombre', 'domicilio',
+        'estado', 'tecnicosAsignados', 'activadoEn', 'instalacionId'
+      ];
+      return datos.keys().hasAll(campos) && datos.keys().hasOnly(campos)
+        && idValido(datos.instalacionId) && datos.instalacionId == servicioId
+        && idValido(datos.clienteUid) && textoValido(datos.clienteNombre)
+        && clienteCoincide(datos.clienteUid, datos.clienteNombre)
+        && datos.activadoEn == request.time
+        && datos.tecnicosAsignados == []
+        && instalacionCerradaEnOperacion(servicioId, datos)
+        && datos.paqueteNombre ==
+          get(/databases/$(database)/documents/instalaciones/$(servicioId)).data.paqueteNombre;
+    }
+
     match /servicios/{servicioId} {
       allow read: if tieneRol('admin')
         || (tienePerfil() && resource.data.clienteUid == request.auth.uid)
         || tecnicoAsignado(resource.data);
-      allow create: if tieneRol('admin') && servicioValido();
+      allow create: if (tieneRol('admin') && servicioValido())
+        || (puedeAtenderInstalaciones() && servicioDeInstalacionValido(servicioId));
+      allow update: if tieneRol('admin')
+        && resource.data.get('instalacionId', null) == null
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['instalacionId'])
+        && idValido(request.resource.data.instalacionId)
+        && instalacionCerradaEnOperacion(servicioId, request.resource.data);
     }
 
     function tecnicoAutor(datos) {

@@ -116,9 +116,17 @@ Para probar instalaciones, solicita una desde la cuenta cliente. Desde una
 cuenta con rol `admin` o `empleado`, abre **Solicitudes de instalación** en
 el panel. Programa una cita, reprograma si cambia la fecha y luego completa
 o cancela la solicitud. El cliente puede ver el estado y la cita en
-**Paquetes e instalaciones → Mis instalaciones**. Esta bandeja actualiza el
-estado de la solicitud; la activación del servicio contratado continúa en
-**Asignar paquete a cliente**.
+**Paquetes e instalaciones → Mis instalaciones**. **Completar y activar**
+registra el servicio y cierra la solicitud en una sola transacción. El cliente
+ve el paquete en **Mis servicios**. En el dashboard de administración,
+**Servicios activos** cuenta los contratos activos y **Clientes activos**
+cuenta sus titulares únicos. Abre un cliente en **Administración → Usuarios**
+para consultar sus servicios.
+
+Para una solicitud antigua ya completada, un administrador puede usar
+**Vincular o activar servicio**. Si hay un único servicio activo sin vínculo
+para el mismo cliente, paquete y domicilio, se vincula. Si no hay uno, se crea.
+Si hay varias coincidencias, se detiene la operación para revisión.
 
 ## Prueba con Firestore en Firebase Spark
 

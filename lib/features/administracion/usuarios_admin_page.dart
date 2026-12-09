@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../../core/firebase/koline_firebase.dart';
 import '../../models/rol_usuario.dart';
 import '../acceso/invitaciones_repository.dart';
+import '../servicios/servicios_contratados_repository.dart';
 
 class UsuariosAdminPage extends StatefulWidget {
   const UsuariosAdminPage({super.key});
@@ -116,6 +117,18 @@ class _ListaUsuarios extends StatelessWidget {
                           : 'Pendiente',
                   ].join(' · '),
                 ),
+                onTap: !invitaciones && documento.data()['rol'] == 'cliente'
+                    ? () => Navigator.of(context).push<void>(
+                        MaterialPageRoute(
+                          builder: (_) => _ServiciosClientePage(
+                            uid: documento.id,
+                            nombre:
+                                documento.data()['nombre'] as String? ??
+                                'Servicios del cliente',
+                          ),
+                        ),
+                      )
+                    : null,
                 trailing: Text(switch (documento.data()['rol']) {
                   'tecnico' => 'Técnico',
                   'empleado' => 'Empleado',
@@ -125,6 +138,60 @@ class _ListaUsuarios extends StatelessWidget {
           ],
         );
       },
+    );
+  }
+}
+
+class _ServiciosClientePage extends StatefulWidget {
+  const _ServiciosClientePage({required this.uid, required this.nombre});
+
+  final String uid;
+  final String nombre;
+
+  @override
+  State<_ServiciosClientePage> createState() => _ServiciosClientePageState();
+}
+
+class _ServiciosClientePageState extends State<_ServiciosClientePage> {
+  late final _servicios = ServiciosContratadosRepository(
+    KoLineFirebase.firestore,
+  ).observarDelCliente(widget.uid);
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: Text(widget.nombre)),
+      body: StreamBuilder<List<ServicioContratado>>(
+        stream: _servicios,
+        builder: (context, snapshot) {
+          if (snapshot.hasError) {
+            return const Center(
+              child: Text('No se pudieron cargar los servicios.'),
+            );
+          }
+          final servicios = snapshot.data;
+          if (servicios == null) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          if (servicios.isEmpty) {
+            return const Center(
+              child: Text('Este cliente aún no tiene servicios.'),
+            );
+          }
+          return ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              for (final servicio in servicios)
+                ListTile(
+                  leading: const Icon(Icons.wifi),
+                  title: Text(servicio.paqueteNombre),
+                  subtitle: Text(servicio.domicilio),
+                  trailing: Text(servicio.activo ? 'Activo' : 'Inactivo'),
+                ),
+            ],
+          );
+        },
+      ),
     );
   }
 }
