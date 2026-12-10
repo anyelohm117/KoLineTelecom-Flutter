@@ -2,7 +2,15 @@
 enum EstadoTicket { abierto, enProceso, resuelto }
 
 // Categorías de los tickets de soporte
-enum CategoriaTicket { sinServicio, lentitud, otro }
+enum CategoriaTicket {
+  sinServicio,
+  lentitud,
+  intermitencia,
+  wifi,
+  equipo,
+  cableadoFibra,
+  otro,
+}
 
 // Modelo de datos para representar un ticket
 class Ticket {
