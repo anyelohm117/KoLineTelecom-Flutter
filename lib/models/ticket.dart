@@ -11,8 +11,7 @@ enum CategoriaTicket {
   cableadoFibra,
   otro,
 }
-// Extensión para obtener etiquetas y métodos
-// para la enumeración de categorías
+// Extensión para obtener etiquetas y métodos para la enumeración de categorías
 extension CategoriaTicketX on CategoriaTicket {
   String get etiqueta {
     switch (this) {
