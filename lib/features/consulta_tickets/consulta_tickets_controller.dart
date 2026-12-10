@@ -30,11 +30,12 @@ class ConsultaTicketsController extends ChangeNotifier {
   }
 
   /// Método puro que aplica los filtros con lógica AND (búsqueda por folio, cliente o asunto + estado)
+/// Método puro que aplica los filtros con lógica AND (búsqueda por folio o asunto + estado)
   List<Ticket> filtrar(List<Ticket> todos) {
     final q = _consulta.trim().toLowerCase();
 
     return todos.where((t) {
-      final texto = '${t.folio} ${t.cliente} ${t.asunto}'.toLowerCase();
+      final texto = '${t.folio} ${t.asunto}'.toLowerCase();
       final coincideTexto = q.isEmpty || texto.contains(q);
       final coincideEstado =
           _estadoSeleccionado == null || t.estado == _estadoSeleccionado;

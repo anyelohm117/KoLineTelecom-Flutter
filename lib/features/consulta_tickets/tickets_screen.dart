@@ -94,7 +94,7 @@ class _TicketsScreenState extends State<TicketsScreen> {
             TextField(
               controller: _busquedaController,
               decoration: InputDecoration(
-                labelText: 'Buscar por folio, cliente o asunto',
+                labelText: 'Buscar por folio o asunto',
                 prefixIcon: const Icon(Icons.search),
                 suffixIcon: _busquedaController.text.isEmpty
                     ? null
