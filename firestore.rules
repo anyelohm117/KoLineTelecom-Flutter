@@ -50,7 +50,15 @@ service cloud.firestore {
     function contenidoTicketValido(datos) {
       return textoValido(datos.asunto) && datos.asunto.size() <= 150
         && textoValido(datos.descripcion) && datos.descripcion.size() <= 2000
-        && datos.categoria in ['sinServicio', 'lentitud', 'otro'];
+        && datos.categoria in [
+          'sinServicio',
+          'lentitud',
+          'intermitencia',
+          'wifi',
+          'equipo',
+          'cableadoFibra',
+          'otro'
+        ];
     }
 
     function ticketValido(ticketId, uid) {
