@@ -22,6 +22,7 @@ class ConsultaTicketsController extends ChangeNotifier {
   }
 
   /// Restablece los filtros a su estado inicial
+  ///  establece la consulta a una cadena vacía y el estado seleccionado a null.
   void limpiarFiltros() {
     _consulta = '';
     _estadoSeleccionado = null;
