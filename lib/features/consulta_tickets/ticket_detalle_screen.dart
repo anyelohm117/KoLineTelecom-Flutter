@@ -6,17 +6,75 @@ import '../../core/widgets/backdrop.dart';
 import '../../models/rol_usuario.dart';
 import '../../models/ticket.dart';
 import '../../providers/ticket_provider.dart';
+import '../tickets/ticket_form_page.dart';
 import 'consulta_tickets_controller.dart';
 import 'widgets/estado_ticket_chip.dart';
 
 class TicketDetalleScreen extends StatelessWidget {
   final String ticketId;
+  final bool puedeModificar;
 
   const TicketDetalleScreen({
     super.key,
     required this.ticketId,
+    this.puedeModificar = false,
   });
 
+  Future<void> _editar(BuildContext context, Ticket ticket) async {
+    final provider = context.read<TicketProvider>();
+    final guardado = await Navigator.of(context).push<bool>(
+      MaterialPageRoute<bool>(
+        builder: (_) => ChangeNotifierProvider.value(
+          value: provider,
+          child: TicketFormPage.editar(ticket: ticket),
+        ),
+      ),
+    );
+    if (guardado == true && context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Ticket actualizado correctamente.')),
+      );
+    }
+  }
+
+  Future<void> _eliminar(BuildContext context, Ticket ticket) async {
+    final provider = context.read<TicketProvider>();
+    final confirmar = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Eliminar ticket'),
+        content: Text(
+          '¿Seguro que quieres eliminar ${ticket.folio}? '
+          'Esta acción no se puede deshacer.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Eliminar'),
+          ),
+        ],
+      ),
+    );
+    if (confirmar != true || !context.mounted) return;
+
+    final eliminado = await provider.eliminar(ticket.id);
+    if (!context.mounted) return;
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          eliminado
+              ? 'Ticket eliminado correctamente.'
+              : provider.error ?? 'No se pudo eliminar el ticket.',
+        ),
+      ),
+    );
+    if (eliminado) Navigator.of(context).pop();
+  }
 
   String _fecha(DateTime fecha) {
     final local = fecha.toLocal();
@@ -114,12 +172,14 @@ class TicketDetalleScreen extends StatelessWidget {
                                         titulo: 'Cliente',
                                         valor: ticket.cliente,
                                       ),
-                                      if (ticket.paqueteNombre case final paquete?)
+                                      if (ticket.paqueteNombre
+                                          case final paquete?)
                                         _CampoDetalle(
                                           titulo: 'Paquete',
                                           valor: paquete,
                                         ),
-                                      if (ticket.servicioId case final servicioId?)
+                                      if (ticket.servicioId
+                                          case final servicioId?)
                                         _CampoDetalle(
                                           titulo: 'Servicio',
                                           valor: servicioId,
@@ -127,7 +187,9 @@ class TicketDetalleScreen extends StatelessWidget {
                                       if (ticket.creadoPorRol case final rol?)
                                         _CampoDetalle(
                                           titulo: 'Rol de quien reportó',
-                                          valor: RolUsuario.values.byName(rol).etiqueta,
+                                          valor: RolUsuario.values
+                                              .byName(rol)
+                                              .etiqueta,
                                         ),
                                       _CampoDetalle(
                                         titulo: 'Categoría',
@@ -141,6 +203,39 @@ class TicketDetalleScreen extends StatelessWidget {
                                         titulo: 'Descripción',
                                         valor: ticket.descripcion,
                                       ),
+                                      if (puedeModificar) ...[
+                                        const SizedBox(height: 8),
+                                        Row(
+                                          children: [
+                                            Expanded(
+                                              child: OutlinedButton.icon(
+                                                onPressed: () =>
+                                                    _editar(context, ticket),
+                                                icon: const Icon(
+                                                  Icons.edit_outlined,
+                                                ),
+                                                label: const Text('Editar'),
+                                              ),
+                                            ),
+                                            const SizedBox(width: 12),
+                                            Expanded(
+                                              child: OutlinedButton.icon(
+                                                onPressed: () =>
+                                                    _eliminar(context, ticket),
+                                                style:
+                                                    OutlinedButton.styleFrom(
+                                                  foregroundColor:
+                                                      Colors.redAccent,
+                                                ),
+                                                icon: const Icon(
+                                                  Icons.delete_outline,
+                                                ),
+                                                label: const Text('Eliminar'),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ],
                                     ],
                                   ),
                   ),

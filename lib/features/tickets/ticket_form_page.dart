@@ -16,6 +16,7 @@ class _AsuntoSugerido {
   final String asunto;
   final CategoriaTicket categoria;
 }
+
 // Lista de asuntos comunes con sus categorías correspondientes
 const List<_AsuntoSugerido> _asuntosComunes = [
   _AsuntoSugerido('Sin conexión a internet', CategoriaTicket.sinServicio),
@@ -33,16 +34,26 @@ const List<_AsuntoSugerido> _asuntosComunes = [
 ];
 
 class TicketFormPage extends StatefulWidget {
+  // Modo nuevo reporte
   const TicketFormPage({
     super.key,
-    required this.servicio,
-    required this.uid,
-    required this.rol,
-  });
+    required ServicioContratado this.servicio,
+    required String this.uid,
+    required RolUsuario this.rol,
+  }) : ticket = null;
 
-  final ServicioContratado servicio;
-  final String uid;
-  final RolUsuario rol;
+  // Modo edición de un ticket existente
+  const TicketFormPage.editar({
+    super.key,
+    required Ticket this.ticket,
+  })  : servicio = null,
+        uid = null,
+        rol = null;
+
+  final ServicioContratado? servicio;
+  final String? uid;
+  final RolUsuario? rol;
+  final Ticket? ticket;
 
   @override
   State<TicketFormPage> createState() => _TicketFormPageState();
@@ -53,7 +64,7 @@ class _TicketFormPageState extends State<TicketFormPage> {
 
   late final _id = KoLineFirebase.firestore
       .collection('usuarios')
-      .doc(widget.servicio.clienteUid)
+      .doc(widget.servicio!.clienteUid)
       .collection('tickets')
       .doc()
       .id;
@@ -61,6 +72,17 @@ class _TicketFormPageState extends State<TicketFormPage> {
   final _descripcionController = TextEditingController();
 
   CategoriaTicket _categoria = CategoriaTicket.sinServicio;
+
+  @override
+  void initState() {
+    super.initState();
+    final existente = widget.ticket;
+    if (existente != null) {
+      _asuntoController.text = existente.asunto;
+      _descripcionController.text = existente.descripcion;
+      _categoria = existente.categoria;
+    }
+  }
 
   @override
   void dispose() {
@@ -86,16 +108,44 @@ class _TicketFormPageState extends State<TicketFormPage> {
       return;
     }
 
+    // Edición de un ticket existente
+    final existente = widget.ticket;
+    if (existente != null) {
+      final editado = await provider.editar(
+        existente.id,
+        asunto: _asuntoController.text,
+        descripcion: _descripcionController.text,
+        categoria: _categoria,
+      );
+
+      if (!mounted) return;
+
+      if (editado) {
+        Navigator.pop(context, true);
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              provider.error ?? 'No se pudo actualizar el ticket.',
+            ),
+          ),
+        );
+      }
+      return;
+    }
+
+    // Nuevo reporte
+    final servicio = widget.servicio!;
     final ticket = Ticket(
       id: _id,
       folio: 'TK-$_id',
-      cliente: widget.servicio.clienteNombre,
-      clienteUid: widget.servicio.clienteUid,
-      servicioId: widget.servicio.id,
-      paqueteId: widget.servicio.paqueteId,
-      paqueteNombre: widget.servicio.paqueteNombre,
+      cliente: servicio.clienteNombre,
+      clienteUid: servicio.clienteUid,
+      servicioId: servicio.id,
+      paqueteId: servicio.paqueteId,
+      paqueteNombre: servicio.paqueteNombre,
       creadoPorUid: widget.uid,
-      creadoPorRol: widget.rol.name,
+      creadoPorRol: widget.rol!.name,
       asunto: _asuntoController.text.trim(),
       descripcion: _descripcionController.text.trim(),
       categoria: _categoria,
@@ -120,16 +170,27 @@ class _TicketFormPageState extends State<TicketFormPage> {
   @override
   Widget build(BuildContext context) {
     final guardando = context.watch<TicketProvider>().cargando;
+    final editando = widget.ticket;
     final servicio = widget.servicio;
     final contextoServicio = _SeccionReporte(
-      titulo: 'Servicio seleccionado',
+      titulo: editando != null ? editando.folio : 'Servicio seleccionado',
       icono: Icons.wifi,
       hijos: [
-        _DatoServicio(etiqueta: 'Cliente', valor: servicio.clienteNombre),
+        _DatoServicio(
+          etiqueta: 'Cliente',
+          valor: editando?.cliente ?? servicio!.clienteNombre,
+        ),
         const Divider(height: 24, color: Colors.white12),
-        _DatoServicio(etiqueta: 'Paquete', valor: servicio.paqueteNombre),
-        const SizedBox(height: 12),
-        _DatoServicio(etiqueta: 'Domicilio', valor: servicio.domicilio),
+        _DatoServicio(
+          etiqueta: 'Paquete',
+          valor: editando?.paqueteNombre ??
+              servicio?.paqueteNombre ??
+              'Sin paquete',
+        ),
+        if (servicio != null) ...[
+          const SizedBox(height: 12),
+          _DatoServicio(etiqueta: 'Domicilio', valor: servicio.domicilio),
+        ],
       ],
     );
     final formulario = _SeccionReporte(
@@ -235,7 +296,11 @@ class _TicketFormPageState extends State<TicketFormPage> {
                   child: CircularProgressIndicator(strokeWidth: 2),
                 )
               : const Icon(Icons.save_outlined),
-          label: Text(guardando ? 'Guardando…' : 'Guardar reporte'),
+          label: Text(
+            guardando
+                ? 'Guardando…'
+                : (editando != null ? 'Guardar cambios' : 'Guardar reporte'),
+          ),
         ),
       ],
     );
@@ -243,7 +308,7 @@ class _TicketFormPageState extends State<TicketFormPage> {
     return Scaffold(
       appBar: AppBar(
         backgroundColor: panel,
-        title: const Text('Nuevo reporte'),
+        title: Text(editando != null ? 'Editar reporte' : 'Nuevo reporte'),
         shape: const Border(bottom: BorderSide(color: Colors.white12)),
       ),
       body: Backdrop(
