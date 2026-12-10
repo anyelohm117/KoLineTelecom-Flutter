@@ -17,11 +17,6 @@ class TicketDetalleScreen extends StatelessWidget {
     required this.ticketId,
   });
 
-  String _categoria(CategoriaTicket categoria) => switch (categoria) {
-        CategoriaTicket.sinServicio => 'Sin servicio',
-        CategoriaTicket.lentitud => 'Lentitud',
-        CategoriaTicket.otro => 'Otro',
-      };
 
   String _fecha(DateTime fecha) {
     final local = fecha.toLocal();
@@ -136,7 +131,7 @@ class TicketDetalleScreen extends StatelessWidget {
                                         ),
                                       _CampoDetalle(
                                         titulo: 'Categoría',
-                                        valor: _categoria(ticket.categoria),
+                                        valor: ticket.categoria.etiqueta,
                                       ),
                                       _CampoDetalle(
                                         titulo: 'Fecha de creación',
