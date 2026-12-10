@@ -1,4 +1,3 @@
-
 import 'package:flutter/foundation.dart';
 
 import '../models/ticket.dart';
@@ -95,6 +94,64 @@ class TicketProvider extends ChangeNotifier {
       return true;
     } catch (e) {
       _error = 'Error al cambiar el estado: $e';
+      return false;
+    } finally {
+      _cargando = false;
+      if (!_descartado) notifyListeners();
+    }
+  }
+
+  Future<bool> editar(
+    String id, {
+    required String asunto,
+    required String descripcion,
+    required CategoriaTicket categoria,
+  }) {
+    final asuntoNormalizado = asunto.trim();
+    final descripcionNormalizada = descripcion.trim();
+    return _actualizarTickets('editar el ticket', () async {
+      await repository.editar(
+        id,
+        asunto: asuntoNormalizado,
+        descripcion: descripcionNormalizada,
+        categoria: categoria,
+      );
+      _tickets = [
+        for (final ticket in _tickets)
+          if (ticket.id == id)
+            ticket.copyWith(
+              asunto: asuntoNormalizado,
+              descripcion: descripcionNormalizada,
+              categoria: categoria,
+            )
+          else
+            ticket,
+      ];
+    });
+  }
+
+  Future<bool> eliminar(String id) {
+    return _actualizarTickets('eliminar el ticket', () async {
+      await repository.eliminar(id);
+      _tickets = _tickets.where((ticket) => ticket.id != id).toList();
+    });
+  }
+
+  Future<bool> _actualizarTickets(
+    String accion,
+    Future<void> Function() ejecutar,
+  ) async {
+    if (_cargando || _descartado) return false;
+
+    _cargando = true;
+    _error = null;
+    notifyListeners();
+
+    try {
+      await ejecutar();
+      return true;
+    } catch (e) {
+      _error = 'Error al $accion: $e';
       return false;
     } finally {
       _cargando = false;

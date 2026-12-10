@@ -27,6 +27,8 @@ class _AsignarServicioPageState extends State<AsignarServicioPage> {
     KoLineFirebase.firestore,
   );
   late Future<_Opciones> _opciones = _cargar();
+  late Stream<List<ServicioContratado>> _activos = _repositorio
+      .observarActivos();
   PerfilOperativo? _cliente;
   PerfilOperativo? _tecnico;
   PaqueteInternet? _paquete;
@@ -56,12 +58,12 @@ class _AsignarServicioPageState extends State<AsignarServicioPage> {
     super.dispose();
   }
 
-  Future<void> _guardar() async {
+  Future<void> _guardar(PerfilOperativo cliente) async {
     if (_guardando || !_formulario.currentState!.validate()) return;
     setState(() => _guardando = true);
     try {
       await _repositorio.activar(
-        cliente: _cliente!,
+        cliente: cliente,
         paquete: _paquete!,
         domicilio: _domicilio.text.trim(),
         tecnico: _tecnico,
@@ -73,11 +75,17 @@ class _AsignarServicioPageState extends State<AsignarServicioPage> {
         ),
       );
       Navigator.of(context).pop();
-    } catch (_) {
+    } catch (error) {
       if (!mounted) return;
       setState(() => _guardando = false);
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('No se pudo activar el servicio.')),
+        SnackBar(
+          content: Text(
+            error is StateError
+                ? error.message
+                : 'No se pudo activar el servicio.',
+          ),
+        ),
       );
     }
   }
@@ -102,97 +110,134 @@ class _AsignarServicioPageState extends State<AsignarServicioPage> {
           final opciones = snapshot.data;
           if (opciones == null)
             return const Center(child: CircularProgressIndicator());
-          if (opciones.clientes.isEmpty || opciones.paquetes.isEmpty) {
-            return const Padding(
-              padding: EdgeInsets.all(20),
-              child: Text(
-                'Se necesita un cliente con perfil registrado y un paquete activo.',
-              ),
-            );
-          }
-          return SingleChildScrollView(
-            padding: const EdgeInsets.all(20),
-            child: Form(
-              key: _formulario,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  DropdownButtonFormField<PerfilOperativo>(
-                    isExpanded: true,
-                    decoration: const InputDecoration(labelText: 'Cliente'),
-                    items: [
-                      for (final cliente in opciones.clientes)
-                        DropdownMenuItem(
-                          value: cliente,
-                          child: Text(
-                            '${cliente.nombre} · ${cliente.uid}',
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                    ],
-                    onChanged: _guardando ? null : (valor) => _cliente = valor,
-                    validator: (valor) =>
-                        valor == null ? 'Selecciona al cliente.' : null,
-                  ),
-                  const SizedBox(height: 12),
-                  DropdownButtonFormField<PaqueteInternet>(
-                    isExpanded: true,
-                    decoration: const InputDecoration(labelText: 'Paquete'),
-                    items: [
-                      for (final paquete in opciones.paquetes)
-                        DropdownMenuItem(
-                          value: paquete,
-                          child: Text(paquete.nombre),
-                        ),
-                    ],
-                    onChanged: _guardando ? null : (valor) => _paquete = valor,
-                    validator: (valor) =>
-                        valor == null ? 'Selecciona un paquete.' : null,
-                  ),
-                  const SizedBox(height: 12),
-                  TextFormField(
-                    controller: _domicilio,
-                    enabled: !_guardando,
-                    maxLength: 300,
-                    decoration: const InputDecoration(
-                      labelText: 'Domicilio del servicio',
+          return StreamBuilder<List<ServicioContratado>>(
+            stream: _activos,
+            builder: (context, servicios) {
+              if (servicios.hasError) {
+                return Center(
+                  child: TextButton(
+                    onPressed: () => setState(
+                      () => _activos = _repositorio.observarActivos(),
                     ),
-                    validator: (valor) => (valor ?? '').trim().length < 5
-                        ? 'Escribe el domicilio completo.'
-                        : null,
-                  ),
-                  const SizedBox(height: 12),
-                  DropdownButtonFormField<PerfilOperativo>(
-                    isExpanded: true,
-                    decoration: const InputDecoration(
-                      labelText: 'Técnico asignado',
+                    child: const Text(
+                      'No se pudieron consultar los servicios. Reintentar',
                     ),
-                    items: [
-                      const DropdownMenuItem(
-                        value: null,
-                        child: Text('Sin asignar'),
-                      ),
-                      for (final tecnico in opciones.tecnicos)
-                        DropdownMenuItem(
-                          value: tecnico,
-                          child: Text(
-                            '${tecnico.nombre} · ${tecnico.uid}',
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                    ],
-                    onChanged: _guardando ? null : (valor) => _tecnico = valor,
                   ),
-                  const SizedBox(height: 24),
-                  FilledButton(
-                    onPressed: _guardando ? null : _guardar,
-                    child: Text(_guardando ? 'Activando…' : 'Activar servicio'),
-                  ),
-                ],
-              ),
-            ),
+                );
+              }
+              final activos = servicios.data;
+              if (activos == null) {
+                return const Center(child: CircularProgressIndicator());
+              }
+              final conPaquete = activos
+                  .map((servicio) => servicio.clienteUid)
+                  .toSet();
+              final disponibles = opciones.clientes
+                  .where((cliente) => !conPaquete.contains(cliente.uid))
+                  .toList();
+              return _construirFormulario(opciones, disponibles);
+            },
           );
         },
+      ),
+    );
+  }
+
+  Widget _construirFormulario(
+    _Opciones opciones,
+    List<PerfilOperativo> disponibles,
+  ) {
+    if (disponibles.isEmpty || opciones.paquetes.isEmpty) {
+      return Padding(
+        padding: const EdgeInsets.all(20),
+        child: Text(
+          disponibles.isEmpty
+              ? 'No hay clientes disponibles sin un paquete activo.'
+              : 'No hay paquetes activos para asignar.',
+        ),
+      );
+    }
+    final clienteSeleccionado = disponibles.contains(_cliente)
+        ? _cliente
+        : null;
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(20),
+      child: Form(
+        key: _formulario,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            DropdownButtonFormField<PerfilOperativo>(
+              key: ValueKey(clienteSeleccionado),
+              initialValue: clienteSeleccionado,
+              isExpanded: true,
+              decoration: const InputDecoration(labelText: 'Cliente'),
+              items: [
+                for (final cliente in disponibles)
+                  DropdownMenuItem(
+                    value: cliente,
+                    child: Text(
+                      '${cliente.nombre} · ${cliente.uid}',
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+              ],
+              onChanged: _guardando
+                  ? null
+                  : (valor) => setState(() => _cliente = valor),
+              validator: (valor) =>
+                  valor == null ? 'Selecciona al cliente.' : null,
+            ),
+            const SizedBox(height: 12),
+            DropdownButtonFormField<PaqueteInternet>(
+              isExpanded: true,
+              decoration: const InputDecoration(labelText: 'Paquete'),
+              items: [
+                for (final paquete in opciones.paquetes)
+                  DropdownMenuItem(value: paquete, child: Text(paquete.nombre)),
+              ],
+              onChanged: _guardando ? null : (valor) => _paquete = valor,
+              validator: (valor) =>
+                  valor == null ? 'Selecciona un paquete.' : null,
+            ),
+            const SizedBox(height: 12),
+            TextFormField(
+              controller: _domicilio,
+              enabled: !_guardando,
+              maxLength: 300,
+              decoration: const InputDecoration(
+                labelText: 'Domicilio del servicio',
+              ),
+              validator: (valor) => (valor ?? '').trim().length < 5
+                  ? 'Escribe el domicilio completo.'
+                  : null,
+            ),
+            const SizedBox(height: 12),
+            DropdownButtonFormField<PerfilOperativo>(
+              isExpanded: true,
+              decoration: const InputDecoration(labelText: 'Técnico asignado'),
+              items: [
+                const DropdownMenuItem(value: null, child: Text('Sin asignar')),
+                for (final tecnico in opciones.tecnicos)
+                  DropdownMenuItem(
+                    value: tecnico,
+                    child: Text(
+                      '${tecnico.nombre} · ${tecnico.uid}',
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+              ],
+              onChanged: _guardando ? null : (valor) => _tecnico = valor,
+            ),
+            const SizedBox(height: 24),
+            FilledButton(
+              onPressed: _guardando || clienteSeleccionado == null
+                  ? null
+                  : () => _guardar(clienteSeleccionado),
+              child: Text(_guardando ? 'Activando…' : 'Activar servicio'),
+            ),
+          ],
+        ),
       ),
     );
   }

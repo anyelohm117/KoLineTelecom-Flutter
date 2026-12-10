@@ -7,13 +7,15 @@ enum EstadoAccesoInvitado { activo, verificarCorreo, sinInvitacion }
 
 class InvitacionesRepository {
   InvitacionesRepository(FirebaseFirestore firestore)
-    : _firestore = firestore,
-      _invitaciones = firestore.collection('invitaciones_usuarios'),
-      _usuarios = firestore.collection('usuarios');
+      : _firestore = firestore,
+        _invitaciones = firestore.collection('invitaciones_usuarios'),
+        _usuarios = firestore.collection('usuarios'),
+        _servicios = firestore.collection('servicios');
 
   final FirebaseFirestore _firestore;
   final CollectionReference<Map<String, dynamic>> _invitaciones;
   final CollectionReference<Map<String, dynamic>> _usuarios;
+  final CollectionReference<Map<String, dynamic>> _servicios;
 
   Stream<QuerySnapshot<Map<String, dynamic>>> observar() {
     return _invitaciones.orderBy('creadaEn', descending: true).snapshots();
@@ -24,6 +26,8 @@ class InvitacionesRepository {
     required String nombre,
     required RolUsuario rol,
     required String adminUid,
+    String? uidFirebase,
+    ({String paqueteId, String paqueteNombre, String domicilio})? servicio,
   }) {
     final referencia = _invitaciones.doc(correo);
     return _firestore.runTransaction((transaccion) async {
@@ -35,6 +39,13 @@ class InvitacionesRepository {
         'creadaPorUid': adminUid,
         'creadaEn': FieldValue.serverTimestamp(),
         'estado': 'pendiente',
+        if (uidFirebase != null) 'uidFirebase': uidFirebase,
+        if (servicio != null)
+          'servicio': {
+            'paqueteId': servicio.paqueteId,
+            'paqueteNombre': servicio.paqueteNombre,
+            'domicilio': servicio.domicilio,
+          },
       });
       return true;
     });
@@ -46,9 +57,20 @@ class InvitacionesRepository {
 
     final correo = usuario.email;
     if (correo == null) return EstadoAccesoInvitado.sinInvitacion;
-    if (!usuario.emailVerified) return EstadoAccesoInvitado.verificarCorreo;
-
     final referencia = _invitaciones.doc(correo.trim().toLowerCase());
+    if (!usuario.emailVerified) {
+      try {
+        final invitacion = (await referencia.get()).data();
+        if (invitacion?['uidFirebase'] != usuario.uid) {
+          return EstadoAccesoInvitado.verificarCorreo;
+        }
+      } on FirebaseException catch (error) {
+        if (error.code == 'permission-denied') {
+          return EstadoAccesoInvitado.verificarCorreo;
+        }
+        rethrow;
+      }
+    }
     return _firestore.runTransaction((transaccion) async {
       if ((await transaccion.get(perfil)).exists) {
         return EstadoAccesoInvitado.activo;
@@ -56,6 +78,13 @@ class InvitacionesRepository {
       final invitacion = (await transaccion.get(referencia)).data();
       if (invitacion == null || invitacion['estado'] != 'pendiente') {
         return EstadoAccesoInvitado.sinInvitacion;
+      }
+      final uidFirebase = invitacion['uidFirebase'];
+      if (uidFirebase != null && uidFirebase != usuario.uid) {
+        return EstadoAccesoInvitado.sinInvitacion;
+      }
+      if (uidFirebase == null && !usuario.emailVerified) {
+        return EstadoAccesoInvitado.verificarCorreo;
       }
 
       transaccion.set(perfil, {
@@ -66,6 +95,19 @@ class InvitacionesRepository {
         'creadoEn': FieldValue.serverTimestamp(),
         'actualizadoEn': FieldValue.serverTimestamp(),
       });
+      final servicio = invitacion['servicio'] as Map<String, dynamic>?;
+      if (servicio != null) {
+        transaccion.set(_servicios.doc('manual_${usuario.uid}'), {
+          'clienteUid': usuario.uid,
+          'clienteNombre': invitacion['nombre'],
+          'paqueteId': servicio['paqueteId'],
+          'paqueteNombre': servicio['paqueteNombre'],
+          'domicilio': servicio['domicilio'],
+          'estado': 'activo',
+          'tecnicosAsignados': <String>[],
+          'activadoEn': FieldValue.serverTimestamp(),
+        });
+      }
       transaccion.update(referencia, {
         'estado': 'aceptada',
         'aceptadaPorUid': usuario.uid,

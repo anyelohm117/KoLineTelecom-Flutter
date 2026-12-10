@@ -46,4 +46,28 @@ class Ticket {
     this.creadoPorUid,
     this.creadoPorRol,
   });
+
+  Ticket copyWith({
+    String? asunto,
+    String? descripcion,
+    CategoriaTicket? categoria,
+    EstadoTicket? estado,
+  }) {
+    return Ticket(
+      id: id,
+      folio: folio,
+      cliente: cliente,
+      asunto: asunto ?? this.asunto,
+      descripcion: descripcion ?? this.descripcion,
+      categoria: categoria ?? this.categoria,
+      estado: estado ?? this.estado,
+      fechaCreacion: fechaCreacion,
+      clienteUid: clienteUid,
+      servicioId: servicioId,
+      paqueteId: paqueteId,
+      paqueteNombre: paqueteNombre,
+      creadoPorUid: creadoPorUid,
+      creadoPorRol: creadoPorRol,
+    );
+  }
 }
