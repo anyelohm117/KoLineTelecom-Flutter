@@ -10,6 +10,7 @@ import '../../core/widgets/backdrop.dart';
 import '../../models/rol_usuario.dart';
 import '../../models/ticket.dart';
 import '../../providers/ticket_provider.dart';
+import '../../repositories/ticket_repository_firestore.dart';
 import '../acceso/password_page.dart';
 import '../administracion/paquetes_admin_page.dart';
 import '../administracion/usuarios_admin_page.dart';
@@ -49,6 +50,11 @@ class _HomePageState extends State<HomePage> {
   late final _serviciosActivos = ServiciosContratadosRepository(
     KoLineFirebase.firestore,
   ).observarActivos();
+
+  late final _conteoTicketsAdmin =
+      TicketRepositoryFirestore.observarConteoClientes(
+        KoLineFirebase.firestore,
+      );
 
   late final _invitacionesPendientes = KoLineFirebase.firestore
       .collection('invitaciones_usuarios')
@@ -417,28 +423,47 @@ class _HomePageState extends State<HomePage> {
       );
     }
 
-// Resumen con saludo personalizado.
-    final listaTickets = estadoTickets.tickets;
-    final abiertos = listaTickets
-        .where((t) => t.estado == EstadoTicket.abierto)
-        .length;
-    final enProceso = listaTickets
-        .where((t) => t.estado == EstadoTicket.enProceso)
-        .length;
-    final resueltos = listaTickets
-        .where((t) => t.estado == EstadoTicket.resuelto)
-        .length;
+    if (widget.rol == RolUsuario.admin) {
+      return StreamBuilder<Map<EstadoTicket, int>>(
+        stream: _conteoTicketsAdmin,
+        builder: (context, conteo) => _resumen(estadoTickets, nombre, conteo),
+      );
+    }
+    return _resumen(estadoTickets, nombre, null);
+  }
 
-    String valorMetrica(int conteo) => estadoTickets.cargando
-        ? 'Cargando…'
-        : estadoTickets.error != null
-            ? 'Error'
-            : conteo.toString();
+  Widget _resumen(
+    TicketProvider estadoTickets,
+    String? nombre,
+    AsyncSnapshot<Map<EstadoTicket, int>>? conteoAdmin,
+  ) {
+    final listaTickets = estadoTickets.tickets;
+    final conteo = conteoAdmin?.data;
+    int contar(EstadoTicket estado) => conteoAdmin != null
+        ? conteo?[estado] ?? 0
+        : listaTickets.where((ticket) => ticket.estado == estado).length;
+    final abiertos = contar(EstadoTicket.abierto);
+    final enProceso = contar(EstadoTicket.enProceso);
+    final resueltos = contar(EstadoTicket.resuelto);
+    final total = conteoAdmin != null
+        ? abiertos + enProceso + resueltos
+        : listaTickets.length;
+
+    String valorMetrica(int cantidad) {
+      if (conteoAdmin != null) {
+        if (conteoAdmin.hasError) return 'Error';
+        if (!conteoAdmin.hasData) return 'Cargando…';
+      } else {
+        if (estadoTickets.cargando) return 'Cargando…';
+        if (estadoTickets.error != null) return 'Error';
+      }
+      return cantidad.toString();
+    }
 
     final tickets = _Metric(
       icon: Icons.support_agent,
       title: 'Tickets registrados',
-      value: valorMetrica(listaTickets.length),
+      value: valorMetrica(total),
     );
     final desgloseTickets = _MetricGroup(
       children: [
