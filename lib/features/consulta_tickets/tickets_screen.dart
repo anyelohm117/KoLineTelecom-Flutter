@@ -11,11 +11,13 @@ import 'widgets/ticket_card.dart';
 class TicketsScreen extends StatefulWidget {
   final bool embedded;
   final bool puedeCambiarEstado;
+  final bool puedeModificar;
 
   const TicketsScreen({
     super.key,
     this.embedded = false,
     this.puedeCambiarEstado = true,
+    this.puedeModificar = false,
   });
 
   @override
@@ -39,7 +41,7 @@ class _TicketsScreenState extends State<TicketsScreen> {
       MaterialPageRoute<void>(
         builder: (_) => ChangeNotifierProvider.value(
           value: provider,
-          child: TicketDetalleScreen(ticketId: ticketId),
+          child: TicketDetalleScreen(ticketId: ticketId,  puedeModificar: widget.puedeModificar),
         ),
       ),
     );
@@ -92,7 +94,7 @@ class _TicketsScreenState extends State<TicketsScreen> {
             TextField(
               controller: _busquedaController,
               decoration: InputDecoration(
-                labelText: 'Buscar por folio, cliente o asunto',
+                labelText: 'Buscar por folio o asunto',
                 prefixIcon: const Icon(Icons.search),
                 suffixIcon: _busquedaController.text.isEmpty
                     ? null

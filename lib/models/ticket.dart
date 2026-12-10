@@ -2,8 +2,44 @@
 enum EstadoTicket { abierto, enProceso, resuelto }
 
 // Categorías de los tickets de soporte
-enum CategoriaTicket { sinServicio, lentitud, otro }
+enum CategoriaTicket {
+  sinServicio,
+  lentitud,
+  intermitencia,
+  wifi,
+  equipo,
+  cableadoFibra,
+  otro,
+}
+// Extensión para obtener etiquetas y métodos para la enumeración de categorías
+extension CategoriaTicketX on CategoriaTicket {
+  String get etiqueta {
+    switch (this) {
+      case CategoriaTicket.sinServicio:
+        return 'Sin servicio';
+      case CategoriaTicket.lentitud:
+        return 'Lentitud';
+      case CategoriaTicket.intermitencia:
+        return 'Intermitencia';
+      case CategoriaTicket.wifi:
+        return 'Wi-Fi';
+      case CategoriaTicket.equipo:
+        return 'Equipo';
+      case CategoriaTicket.cableadoFibra:
+        return 'Cableado o fibra';
+      case CategoriaTicket.otro:
+        return 'Otro';
+    }
+  }
 
+  static CategoriaTicket desdeNombre(String? valor) {
+    if (valor == null) return CategoriaTicket.otro;
+    for (final cat in CategoriaTicket.values) {
+      if (cat.name == valor) return cat;
+    }
+    return CategoriaTicket.otro;
+  }
+}
 // Modelo de datos para representar un ticket
 class Ticket {
   // Identificación del ticket

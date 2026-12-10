@@ -8,6 +8,7 @@ import '../../core/theme/app_theme.dart';
 import '../../core/widgets/accent_button.dart';
 import '../../core/widgets/backdrop.dart';
 import '../../models/rol_usuario.dart';
+import '../../models/ticket.dart';
 import '../../providers/ticket_provider.dart';
 import '../acceso/password_page.dart';
 import '../administracion/paquetes_admin_page.dart';
@@ -416,16 +417,49 @@ class _HomePageState extends State<HomePage> {
       );
     }
 
-    // Resumen con saludo personalizado.
+// Resumen con saludo personalizado.
+    final listaTickets = estadoTickets.tickets;
+    final abiertos = listaTickets
+        .where((t) => t.estado == EstadoTicket.abierto)
+        .length;
+    final enProceso = listaTickets
+        .where((t) => t.estado == EstadoTicket.enProceso)
+        .length;
+    final resueltos = listaTickets
+        .where((t) => t.estado == EstadoTicket.resuelto)
+        .length;
+
+    String valorMetrica(int conteo) => estadoTickets.cargando
+        ? 'Cargando…'
+        : estadoTickets.error != null
+            ? 'Error'
+            : conteo.toString();
+
     final tickets = _Metric(
       icon: Icons.support_agent,
       title: 'Tickets registrados',
-      value: estadoTickets.cargando
-          ? 'Cargando…'
-          : estadoTickets.error != null
-              ? 'Error'
-              : estadoTickets.tickets.length.toString(),
+      value: valorMetrica(listaTickets.length),
     );
+    final desgloseTickets = _MetricGroup(
+      children: [
+        _Metric(
+          icon: Icons.mark_email_unread_outlined,
+          title: 'Abiertos',
+          value: valorMetrica(abiertos),
+        ),
+        _Metric(
+          icon: Icons.autorenew_outlined,
+          title: 'En proceso',
+          value: valorMetrica(enProceso),
+        ),
+        _Metric(
+          icon: Icons.check_circle_outline,
+          title: 'Resueltos',
+          value: valorMetrica(resueltos),
+        ),
+      ],
+    );
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -434,7 +468,7 @@ class _HomePageState extends State<HomePage> {
           rol: widget.rol.etiqueta,
         ),
         const SizedBox(height: 16),
-        if (widget.rol == RolUsuario.admin)
+        if (widget.rol == RolUsuario.admin) ...[
           StreamBuilder<List<ServicioContratado>>(
             stream: _serviciosActivos,
             builder: (context, snapshot) {
@@ -461,8 +495,10 @@ class _HomePageState extends State<HomePage> {
                 ],
               );
             },
-          )
-        else
+          ),
+          const SizedBox(height: 12),
+          desgloseTickets,
+        ] else ...[
           Align(
             alignment: Alignment.centerLeft,
             child: ConstrainedBox(
@@ -470,6 +506,9 @@ class _HomePageState extends State<HomePage> {
               child: tickets,
             ),
           ),
+          const SizedBox(height: 12),
+          desgloseTickets,
+        ],
         const SizedBox(height: 24),
         _Card(
           child: Column(

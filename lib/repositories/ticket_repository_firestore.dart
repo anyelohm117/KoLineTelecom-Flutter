@@ -32,8 +32,8 @@ class TicketRepositoryFirestore implements TicketRepository {
         cliente: datos['cliente'] as String,
         asunto: datos['asunto'] as String,
         descripcion: datos['descripcion'] as String,
-        categoria: CategoriaTicket.values.byName(
-          datos['categoria'] as String,
+        categoria: CategoriaTicketX.desdeNombre(
+          datos['categoria'] as String?,
         ),
         estado: EstadoTicket.values.byName(datos['estado'] as String),
         fechaCreacion: (datos['fechaCreacion'] as Timestamp).toDate(),

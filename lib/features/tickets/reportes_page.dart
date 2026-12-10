@@ -319,7 +319,10 @@ class _ReportesServicio extends StatelessWidget {
                 'El servicio está inactivo. Puedes consultar su historial.',
               ),
             const SizedBox(height: 24),
-            const TicketsScreen(embedded: true),
+            TicketsScreen(
+              embedded: true,
+              puedeModificar: rol == RolUsuario.admin,
+            ),
           ],
         ),
       ),
