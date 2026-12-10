@@ -439,9 +439,13 @@ class _HomePageState extends State<HomePage> {
   ) {
     final listaTickets = estadoTickets.tickets;
     final conteo = conteoAdmin?.data;
-    int contar(EstadoTicket estado) => conteoAdmin != null
-        ? conteo?[estado] ?? 0
-        : listaTickets.where((ticket) => ticket.estado == estado).length;
+    int contar(EstadoTicket estado) {
+      if (conteoAdmin != null) {
+        return conteo == null ? 0 : (conteo[estado] ?? 0);
+      }
+      return listaTickets.where((ticket) => ticket.estado == estado).length;
+    }
+
     final abiertos = contar(EstadoTicket.abierto);
     final enProceso = contar(EstadoTicket.enProceso);
     final resueltos = contar(EstadoTicket.resuelto);
