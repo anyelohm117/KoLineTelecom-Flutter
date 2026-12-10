@@ -9,6 +9,29 @@ import '../../models/ticket.dart';
 import '../../providers/ticket_provider.dart';
 import '../servicios/servicios_contratados_repository.dart';
 
+// Clase auxiliar para representar un asunto sugerido con su categoría asociada
+class _AsuntoSugerido {
+  const _AsuntoSugerido(this.asunto, this.categoria);
+
+  final String asunto;
+  final CategoriaTicket categoria;
+}
+// Lista de asuntos comunes con sus categorías correspondientes
+const List<_AsuntoSugerido> _asuntosComunes = [
+  _AsuntoSugerido('Sin conexión a internet', CategoriaTicket.sinServicio),
+  _AsuntoSugerido('Internet lento', CategoriaTicket.lentitud),
+  _AsuntoSugerido(
+    'La conexión se corta con frecuencia',
+    CategoriaTicket.intermitencia,
+  ),
+  _AsuntoSugerido('El dispositivo no conecta al Wi-Fi', CategoriaTicket.wifi),
+  _AsuntoSugerido('El módem o router no enciende', CategoriaTicket.equipo),
+  _AsuntoSugerido(
+    'Posible corte de fibra óptica',
+    CategoriaTicket.cableadoFibra,
+  ),
+];
+
 class TicketFormPage extends StatefulWidget {
   const TicketFormPage({
     super.key,
@@ -44,6 +67,16 @@ class _TicketFormPageState extends State<TicketFormPage> {
     _asuntoController.dispose();
     _descripcionController.dispose();
     super.dispose();
+  }
+
+  void _aplicarSugerencia(_AsuntoSugerido sugerencia) {
+    setState(() {
+      _asuntoController.text = sugerencia.asunto;
+      _asuntoController.selection = TextSelection.fromPosition(
+        TextPosition(offset: _asuntoController.text.length),
+      );
+      _categoria = sugerencia.categoria;
+    });
   }
 
   Future<void> _guardar() async {
@@ -103,13 +136,49 @@ class _TicketFormPageState extends State<TicketFormPage> {
       titulo: 'Detalles del reporte',
       icono: Icons.edit_note,
       hijos: [
+        Text(
+          'Problemas frecuentes (opcional)',
+          style: Theme.of(
+            context,
+          ).textTheme.labelMedium?.copyWith(color: Colors.white70),
+        ),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: _asuntosComunes.map((sugerencia) {
+            final seleccionado =
+                _asuntoController.text.trim() == sugerencia.asunto;
+            return ChoiceChip(
+              label: Text(sugerencia.asunto),
+              selected: seleccionado,
+              selectedColor: cyan.withValues(alpha: .22),
+              backgroundColor: field,
+              side: BorderSide(
+                color: seleccionado ? cyan : Colors.white24,
+              ),
+              labelStyle: TextStyle(
+                color: seleccionado ? cyan : Colors.white,
+                fontSize: 13,
+              ),
+              onSelected: guardando
+                  ? null
+                  : (_) => _aplicarSugerencia(sugerencia),
+            );
+          }).toList(),
+        ),
+        const SizedBox(height: 14),
         TextFormField(
           controller: _asuntoController,
           maxLength: 150,
           enabled: !guardando,
           textInputAction: TextInputAction.next,
           textCapitalization: TextCapitalization.sentences,
-          decoration: const InputDecoration(labelText: 'Asunto'),
+          decoration: const InputDecoration(
+            labelText: 'Asunto',
+            hintText: 'Elige una sugerencia o escribe tu propio asunto',
+          ),
+          onChanged: (_) => setState(() {}),
           validator: _campoObligatorio,
         ),
         const SizedBox(height: 12),
@@ -129,21 +198,19 @@ class _TicketFormPageState extends State<TicketFormPage> {
         ),
         const SizedBox(height: 12),
         DropdownButtonFormField<CategoriaTicket>(
+          key: ValueKey(_categoria),
           initialValue: _categoria,
           isExpanded: true,
           dropdownColor: field,
           decoration: const InputDecoration(labelText: 'Categoría'),
-          items: const [
-            DropdownMenuItem(
-              value: CategoriaTicket.sinServicio,
-              child: Text('Sin servicio'),
-            ),
-            DropdownMenuItem(
-              value: CategoriaTicket.lentitud,
-              child: Text('Lentitud'),
-            ),
-            DropdownMenuItem(value: CategoriaTicket.otro, child: Text('Otro')),
-          ],
+          items: CategoriaTicket.values
+              .map(
+                (cat) => DropdownMenuItem(
+                  value: cat,
+                  child: Text(cat.etiqueta),
+                ),
+              )
+              .toList(),
           onChanged: guardando
               ? null
               : (valor) {
