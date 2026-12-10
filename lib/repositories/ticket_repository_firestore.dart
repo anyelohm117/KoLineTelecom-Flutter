@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../models/ticket.dart';
@@ -15,6 +17,80 @@ class TicketRepositoryFirestore implements TicketRepository {
   final String? creadoPorUid;
   final String? servicioId;
   final CollectionReference<Map<String, dynamic>> _tickets;
+
+  static Stream<Map<EstadoTicket, int>> observarConteoClientes(
+    FirebaseFirestore firestore,
+  ) {
+    final clientes = firestore
+        .collection('usuarios')
+        .where('rol', isEqualTo: 'cliente');
+    return Stream<Map<EstadoTicket, int>>.multi((salida) {
+      final suscripciones =
+          <String, StreamSubscription<QuerySnapshot<Map<String, dynamic>>>>{};
+      final estadosPorCliente = <String, Map<String, int>>{};
+
+      void emitirConteo() {
+        if (estadosPorCliente.length != suscripciones.length) return;
+        final conteo = {for (final estado in EstadoTicket.values) estado: 0};
+        for (final estados in estadosPorCliente.values) {
+          for (final estado in EstadoTicket.values) {
+            conteo.update(
+              estado,
+              (total) => total + (estados[estado.name] ?? 0),
+            );
+          }
+        }
+        salida.add(conteo);
+      }
+
+      final suscripcionClientes = clientes.snapshots().listen((resultado) {
+        final ids = resultado.docs.map((cliente) => cliente.id).toSet();
+        for (final uid in suscripciones.keys.toList()) {
+          if (!ids.contains(uid)) {
+            unawaited(suscripciones.remove(uid)!.cancel());
+            estadosPorCliente.remove(uid);
+          }
+        }
+        for (final cliente in resultado.docs) {
+          final uid = cliente.id;
+          suscripciones.putIfAbsent(uid, () {
+            return cliente.reference
+                .collection('tickets')
+                .snapshots()
+                .listen(
+                  (tickets) {
+                    final estados = <String, int>{};
+                    for (final ticket in tickets.docs) {
+                      final estado = ticket.data()['estado'];
+                      if (estado is String) {
+                        estados.update(
+                          estado,
+                          (total) => total + 1,
+                          ifAbsent: () => 1,
+                        );
+                      }
+                    }
+                    estadosPorCliente[uid] = estados;
+                    emitirConteo();
+                  },
+                  onError: (Object error, StackTrace stackTrace) {
+                    estadosPorCliente.remove(uid);
+                    salida.addError(error, stackTrace);
+                  },
+                );
+          });
+        }
+        emitirConteo();
+      }, onError: salida.addError);
+
+      salida.onCancel = () async {
+        await Future.wait([
+          suscripcionClientes.cancel(),
+          for (final suscripcion in suscripciones.values) suscripcion.cancel(),
+        ]);
+      };
+    });
+  }
 
   @override
   Future<List<Ticket>> obtenerTodos() async {

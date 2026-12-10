@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { assertFails, assertSucceeds, initializeTestEnvironment } from '@firebase/rules-unit-testing';
-import { deleteDoc, doc, getDoc, serverTimestamp, setDoc, updateDoc } from 'firebase/firestore';
+import { collection, deleteDoc, doc, getDoc, getDocs, query, serverTimestamp, setDoc, updateDoc, where } from 'firebase/firestore';
 
 const host = process.env.FIRESTORE_EMULATOR_HOST ?? '';
 if (!/^(127\.0\.0\.1|localhost):[0-9]+$/.test(host)) {
@@ -19,6 +19,7 @@ try {
     tecnico: 'tecnico',
     otro: 'tecnico',
     cliente: 'cliente',
+    segundoCliente: 'cliente',
     empleado: 'empleado',
   };
   const clienteUid = 'cliente';
@@ -40,6 +41,9 @@ try {
       estado: 'resuelto',
       fechaCreacion: new Date('2026-11-01T00:00:00Z'),
     });
+    await setDoc(doc(db, 'usuarios', 'segundoCliente', 'tickets', 'otro-reporte'), {
+      estado: 'enProceso',
+    });
     await setDoc(doc(db, 'servicios', servicioId), {
       clienteUid,
       clienteNombre: 'Cliente',
@@ -50,9 +54,9 @@ try {
     });
   });
 
-  const [admin, tecnico, otro, cliente, empleado] = Object.keys(roles).map(
-    (uid) => env.authenticatedContext(uid).firestore(),
-  );
+  const [admin, tecnico, otro, cliente, empleado] = [
+    'admin', 'tecnico', 'otro', 'cliente', 'empleado',
+  ].map((uid) => env.authenticatedContext(uid).firestore());
   const sinSesion = env.unauthenticatedContext().firestore();
   const actual = ticket(admin, 'uno');
   const cambio = {
@@ -77,6 +81,25 @@ try {
     creadoPorRol: 'tecnico',
   }));
 
+  const consultarClientes = (db) => query(
+    collection(db, 'usuarios'), where('rol', '==', 'cliente'),
+  );
+  const perfiles = await assertSucceeds(getDocs(consultarClientes(admin)));
+  assert.deepEqual(perfiles.docs.map((doc) => doc.id).sort(), [
+    'cliente', 'segundoCliente',
+  ]);
+  await assertFails(getDocs(consultarClientes(cliente)));
+  await assertFails(getDocs(collection(cliente, 'usuarios', 'segundoCliente', 'tickets')));
+
+  async function estadosDelPanel() {
+    const resultados = await Promise.all(perfiles.docs.map(
+      ({ ref }) => assertSucceeds(getDocs(collection(ref, 'tickets'))),
+    ));
+    return resultados.flatMap(({ docs }) => docs.map((doc) => doc.data().estado)).sort();
+  }
+
+  assert.deepEqual(await estadosDelPanel(), ['abierto', 'enProceso', 'resuelto']);
+
   for (const cuenta of [tecnico, otro, cliente, empleado, sinSesion]) {
     await assertFails(updateDoc(ticket(cuenta, 'uno'), cambio));
     await assertFails(deleteDoc(ticket(cuenta, 'uno')));
@@ -94,6 +117,7 @@ try {
   }
 
   await assertSucceeds(updateDoc(ticket(tecnico, 'uno'), { estado: 'enProceso' }));
+  assert.deepEqual(await estadosDelPanel(), ['enProceso', 'enProceso', 'resuelto']);
   await assertSucceeds(updateDoc(actual, cambio));
   const guardado = (await assertSucceeds(getDoc(ticket(cliente, 'uno')))).data();
   assert.equal(guardado.asunto, cambio.asunto);
@@ -110,7 +134,8 @@ try {
   await assertSucceeds(deleteDoc(actual));
   await assertSucceeds(deleteDoc(actual));
   assert.equal((await assertSucceeds(getDoc(actual))).exists(), false);
-  console.log('Alta, cambio de estado, edición, eliminación y permisos por rol verificados.');
+  assert.deepEqual(await estadosDelPanel(), ['enProceso', 'resuelto']);
+  console.log('Alta, cambios, eliminación y lecturas del panel por rol verificados.');
 } finally {
   await env.cleanup();
 }
